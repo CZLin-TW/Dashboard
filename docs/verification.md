@@ -1,3 +1,7 @@
+## 2026-11-10 Next.js 16.4.6（安全性更新，版本號不變）
+
+Next.js 與 eslint-config-next 由 16.2.1 升到 16.4.6，其餘相依套件以 `npm audit fix` 更新；`npm audit --omit=dev` 由 6 個弱點（含 Proxy 繞過）變成 0，開發工具仍有一組中度的（minimatch，不進正式環境）。TypeScript、ESLint（新規則對登出後的整頁導向多一則警告，是刻意的整頁重新載入，不改）、45 項隔離測試、正式建置通過。demo 模式只用 curl 確認首頁與裝置頁回 200、Proxy 照舊擋下 demo 的 API（503）；**沒有用瀏覽器目視，也未接正式資料**。注意：這版 `next dev`（含 `npm run demo`）每次啟動都會在 `AGENTS.md` 結尾補一段說明，沒有提交，跑完 demo 後用 `git checkout AGENTS.md` 還原。
+
 ## 2026-10-29 v1.86.0：背景服務
 
 TypeScript、ESLint、45 項隔離測試通過（新增一項：中文名稱、暫停／沒在跑的摘要點名、離線時一律未知、沒回報時不顯示）。demo 390px 用 Playwright 驅動本機 Chrome 目視：正常（摘要、展開四個服務與上次動手時間）、設備離線（方塊紅色、摘要「狀態未知」）；有狀況的樣子是暫時改 demo 資料截的（方塊琥珀色點名兩個服務、展開後黃點與紅點），截完已還原。頁面沒有錯誤。未接正式資料。
