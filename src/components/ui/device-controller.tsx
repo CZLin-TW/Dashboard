@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { ago, send, type Ac, type Dehumidifier, type DevicesPage, type History, type Ir } from "@/lib/api";
 import { dehumidifierSegments, optionValue, sensorHistory, type UiDevice } from "@/lib/devices";
+import { humidityAtDewPoint } from "@/lib/dehumidifier";
 import { Minus, Plus } from "lucide-react";
 import { Segment, Dropdown, Field, StatusLine, ControlDetails, SettingGroup, SettingRow, Switch } from "./device-controls";
 import { Collapse } from "./collapse";
@@ -132,9 +133,13 @@ function RoundStep({ label, disabled, onClick, children }: { label: string; disa
 // ── Dehumidifier ────────────────────────────────────────────
 
 const DURATION_OPTIONS = [0, 5, 10, 15, 20, 25, 30].map((v) => ({ value: v, label: v === 0 ? "立即" : `${v} 分` }));
-// 自動模式的目標濕度（規則自己的門檻，跟機體的目標濕度無關）；「自訂」＝依感應器的分時曲線。
+// 自動模式的目標濕度（規則自己的門檻，跟機體的目標濕度無關）；「自訂」＝依感應器的分時曲線；
+// 「露點」＝比較室內露點，換算成濕度時隨室溫變（室溫越高，同樣的露點濕度越低）。
 const CUSTOM = "custom";
-const THRESHOLD_OPTIONS = [...[45, 50, 55, 60, 65].map((v) => ({ value: String(v), label: `${v}%` })), { value: CUSTOM, label: "自訂（分時）" }];
+const DEWPOINT = "dewpoint";
+const THRESHOLD_OPTIONS = [...[45, 50, 55, 60, 65].map((v) => ({ value: String(v), label: `${v}%` })),
+  { value: DEWPOINT, label: "露點 17°C" }, { value: CUSTOM, label: "自訂（分時）" }];
+const DEW_EXAMPLE_TEMPS = [24, 26, 28];
 
 function DehumidifierControl({ unit, page, onChanged, history }: { unit: Dehumidifier; page: DevicesPage;
   onChanged: () => Promise<void> | void; history: History | null }) {
@@ -144,6 +149,11 @@ function DehumidifierControl({ unit, page, onChanged, history }: { unit: Dehumid
   const status = unit.status;
   const autoOn = rule.auto_mode;
   const custom = rule.threshold_source === CUSTOM;
+  const dew = rule.measure === "dew_point" && rule.dew_point_target != null;
+  const dewTarget = rule.dew_point_target ?? 17;
+  const targetText = dew
+    ? `露點 ${dewTarget}°C${rule.effective_threshold != null ? `（現在約 ${rule.effective_threshold}%）` : ""}`
+    : `${rule.effective_threshold}%${custom ? "（分時）" : ""}`;
   const disabled = busy !== null || !unit.controllable;
 
   async function act(what: string, path: string, method: "POST" | "PUT", body: Record<string, unknown>) {
@@ -179,7 +189,7 @@ function DehumidifierControl({ unit, page, onChanged, history }: { unit: Dehumid
         <SettingRow label="電源" hint={autoOn ? "自動模式控制中" : status.mode ? `${status.mode}${status.target && canSetHumidity ? ` · 目標 ${status.target}` : ""}` : undefined}>
           <Switch value={!!status.power} onChange={(v) => command({ power: v ? "on" : "off" })} disabled={disabled || autoOn} label="電源" />
         </SettingRow>
-        <SettingRow label="自動模式" hint={autoOn ? `目標 ${rule.effective_threshold}%${custom ? "（分時）" : ""}${status.updated_at ? ` · ${ago(status.updated_at)}更新` : ""}` : undefined}>
+        <SettingRow label="自動模式" hint={autoOn ? `目標 ${targetText}${status.updated_at ? ` · ${ago(status.updated_at)}更新` : ""}` : undefined}>
           <Switch value={autoOn} onChange={(v) => setRule({ auto_mode: v })} disabled={disabled} label="自動模式" />
         </SettingRow>
       </SettingGroup>
@@ -195,9 +205,17 @@ function DehumidifierControl({ unit, page, onChanged, history }: { unit: Dehumid
               disabled={disabled || autoOn} className="w-full" />
           </Field>
           <Field label="目標濕度" className="min-w-0">
-            <Dropdown className="w-full" options={THRESHOLD_OPTIONS} value={custom ? CUSTOM : String(rule.threshold)} disabled={disabled}
-              onSelect={(v) => v === CUSTOM ? setRule({ threshold_source: CUSTOM }) : setRule({ threshold: Number(v), threshold_source: "fixed" })} />
+            <Dropdown className="w-full" options={THRESHOLD_OPTIONS} value={custom ? CUSTOM : dew ? DEWPOINT : String(rule.threshold)} disabled={disabled}
+              onSelect={(v) => v === CUSTOM || v === DEWPOINT ? setRule({ threshold_source: v }) : setRule({ threshold: Number(v), threshold_source: "fixed" })} />
           </Field>
+          {dew && (
+            <p className="col-span-2 text-[11.5px] leading-snug text-mute">
+              {unit.sensor_temperature != null && rule.effective_threshold != null
+                ? `現在室溫 ${unit.sensor_temperature.toFixed(1)}°C，建議濕度約 ${rule.effective_threshold}% 以下。`
+                : ""}
+              換算：{DEW_EXAMPLE_TEMPS.map((t) => `${t}°C 約 ${Math.round(humidityAtDewPoint(t, dewTarget))}%`).join("、")}
+            </p>
+          )}
           {custom && (
             <div className="col-span-2 min-w-0">
               <HumidityCurveChart curve={rule.curve} error={rule.curve_error} fallbackThreshold={rule.threshold} />
@@ -220,7 +238,8 @@ function DehumidifierControl({ unit, page, onChanged, history }: { unit: Dehumid
       {autoOn && history && (
         <ControlDetails title="濕度趨勢" summary="過去 24 小時">
           <AutoModeChart sensorHistory={sensorHistory(history, rule.sensor_name)} onSegments={dehumidifierSegments(history, unit.name)}
-            humidityOnThreshold={rule.on_at} humidityOffThreshold={rule.off_at} />
+            humidityOnThreshold={rule.on_at} humidityOffThreshold={rule.off_at}
+            dewPoint={dew ? { onAt: rule.on_at, offAt: rule.off_at } : undefined} />
         </ControlDetails>
       )}
     </>

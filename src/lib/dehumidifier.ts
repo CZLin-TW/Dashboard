@@ -58,3 +58,17 @@ export function dehumHistoryToSegments(history: DehumHistoryRaw[]): DehumOnSegme
   if (cur) segs.push(cur);
   return segs;
 }
+
+/** 這個露點（°C）在這個室溫（°C）下等於多少相對濕度（%）。Magnus 公式，常數與
+ *  home-butler `homebutler/dehumidifier/rules.py` 的 `humidity_at` 相同，兩邊要一起改。 */
+export function humidityAtDewPoint(temperature: number, dewPoint: number): number {
+  const A = 17.62, B = 243.12;
+  return Math.round(1000 * Math.exp((A * dewPoint) / (B + dewPoint) - (A * temperature) / (B + temperature))) / 10;
+}
+
+/** 這個室溫（°C）與相對濕度（%）的露點（°C）；同上，對應 rules.py 的 `dew_point`。 */
+export function dewPointOf(temperature: number, humidity: number): number {
+  const A = 17.62, B = 243.12;
+  const gamma = Math.log(Math.max(humidity, 0.1) / 100) + (A * temperature) / (B + temperature);
+  return Math.round((100 * B * gamma) / (A - gamma)) / 100;
+}

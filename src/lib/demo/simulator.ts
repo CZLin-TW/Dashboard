@@ -1,5 +1,6 @@
 import { createDemoState, dateAt, devicesPage, history, weather, DEMO_MEMBER, type DemoState, type Row } from "./fixtures";
 import type { Schedule } from "../api";
+import { humidityAtDewPoint } from "../dehumidifier";
 
 // Simulates HomeButler's /v2 API as the browser sees it (/api/hb/...). Same answers and refusals as the
 // real one in the cases the pages rely on; anything not simulated is refused, never sent anywhere.
@@ -112,16 +113,22 @@ export function createSimulator(initial = createDemoState(), persist: (state: De
         if (b.sensor_name !== undefined) rule.sensor_name = str(b.sensor_name);
         if (typeof b.duration_min === "number") rule.duration_min = b.duration_min;
         if (typeof b.threshold === "number") { rule.threshold = b.threshold; rule.threshold_source = "fixed"; }
-        if (b.threshold_source === "custom" || b.threshold_source === "fixed") rule.threshold_source = b.threshold_source;
+        if (b.threshold_source === "custom" || b.threshold_source === "fixed" || b.threshold_source === "dewpoint") rule.threshold_source = b.threshold_source;
         const turningOn = b.auto_mode === true && !rule.auto_mode;
         rule.auto_mode = b.auto_mode === true;
-        rule.effective_threshold = rule.threshold_source === "custom" ? 55 : rule.threshold;
+        const dew = rule.threshold_source === "dewpoint";
+        const target = rule.threshold_source === "custom" ? 55 : rule.threshold;
+        rule.measure = dew ? "dew_point" : "humidity";
+        rule.dew_point_target = dew ? 17 : null;
+        rule.effective_threshold = !dew ? target
+          : unit.sensor_temperature !== null ? Math.round(humidityAtDewPoint(unit.sensor_temperature, 17)) : null;
         rule.curve = rule.threshold_source === "custom" ? [{ hour: 7, threshold: 55 }, { hour: 23, threshold: 60 }] : [];
-        rule.on_at = rule.effective_threshold + 2;
-        rule.off_at = rule.effective_threshold - 1;
+        rule.on_at = dew ? 17.5 : target + 2;
+        rule.off_at = dew ? 16.7 : target - 1;
         rule.phase = rule.auto_mode ? "idle_humid" : "disabled";
-        if (turningOn && unit.sensor_humidity !== null) {
-          unit.status.power = unit.sensor_humidity >= rule.effective_threshold;
+        const value = dew ? unit.sensor_dew_point : unit.sensor_humidity;
+        if (turningOn && value !== null) {
+          unit.status.power = value >= (dew ? 17 : target);
           rule.last_event = unit.status.power ? "toggled_immediate_on" : "toggled_immediate_off";
         }
         return json(unit);

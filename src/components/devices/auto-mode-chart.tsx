@@ -14,11 +14,14 @@ import {
 import type { SensorHistoryRaw } from "@/lib/sensor";
 import { toSensorChartHistory } from "@/lib/sensor";
 import type { DehumOnSegment } from "@/lib/dehumidifier";
+import { humidityAtDewPoint } from "@/lib/dehumidifier";
 
 // 自動模式 chart：卡片內顯示綁定 sensor 的 24h 濕度線 + 除濕機運轉中綠色區段 +
 // hysteresis 上下界由 home-butler API 直接提供，Dashboard 不自行維護偏移量。
 // 只在 auto_mode=ON 時 render。X 軸刻度、tick formatter 跟 sensor-chart 的
 // SubChart 保持一致。
+// 露點模式（dewPoint 有值）：上下界是露點，換算成濕度後隨室溫變動，所以兩條虛線
+// 改成跟著每個時間點的室溫畫，不再是水平線；讀法不變（濕度線在上面那條之上就開機）。
 
 const TICK_INTERVAL_MS = 6 * 60 * 60 * 1000;
 const RANGE_MS = 24 * 60 * 60 * 1000;
@@ -57,6 +60,8 @@ interface Props {
   onSegments: DehumOnSegment[];
   humidityOnThreshold: number;
   humidityOffThreshold: number;
+  /** 露點模式的開／關界線（°C）；有值時忽略上面兩個濕度門檻。 */
+  dewPoint?: { onAt: number; offAt: number };
 }
 
 export function AutoModeChart({
@@ -64,8 +69,13 @@ export function AutoModeChart({
   onSegments,
   humidityOnThreshold,
   humidityOffThreshold,
+  dewPoint,
 }: Props) {
-  const data = toSensorChartHistory(sensorHistory);
+  const data = toSensorChartHistory(sensorHistory).map((p) => ({
+    ...p,
+    onLine: dewPoint && p.temp != null ? humidityAtDewPoint(p.temp, dewPoint.onAt) : null,
+    offLine: dewPoint && p.temp != null ? humidityAtDewPoint(p.temp, dewPoint.offAt) : null,
+  }));
   if (data.length === 0) {
     return (
       <p className="px-1 text-xs text-mute">等待自動模式 polling 累積資料...</p>
@@ -77,10 +87,10 @@ export function AutoModeChart({
   // Y 軸 domain：要求兩條虛線都看得到 + sensor 線上下也留 buffer（buffer 用
   // 5% 統一視覺感，跟 hysteresis 數值無關）
   const allHums = data
-    .map((p) => p.humidity)
+    .flatMap((p) => [p.humidity, p.onLine, p.offLine])
     .filter((h): h is number => h != null);
-  const minHum = Math.min(...allHums, humidityOffThreshold);
-  const maxHum = Math.max(...allHums, humidityOnThreshold);
+  const minHum = Math.min(...allHums, ...(dewPoint ? [] : [humidityOffThreshold]));
+  const maxHum = Math.max(...allHums, ...(dewPoint ? [] : [humidityOnThreshold]));
   const yDomain: [number, number] = [
     Math.max(0, Math.floor(minHum / 5) * 5 - 5),
     Math.min(100, Math.ceil(maxHum / 5) * 5 + 5),
@@ -92,7 +102,7 @@ export function AutoModeChart({
       <h3 className="px-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-mute">
         綁定感測器 24h{" "}
         <span className="font-normal normal-case tracking-normal">
-          (% · 背景綠 = 除濕機運轉)
+          (% · {dewPoint ? "虛線隨室溫換算露點 · " : ""}背景綠 = 除濕機運轉)
         </span>
       </h3>
       <ResponsiveContainer width="100%" height={140}>
@@ -142,16 +152,34 @@ export function AutoModeChart({
             formatter={(v) => `${v}%`}
           />
           {/* Hysteresis 上下界由 API 提供；不顯示 label，避免與 Y 軸重複。 */}
-          <ReferenceLine
-            y={humidityOffThreshold}
-            stroke="var(--color-mute)"
-            strokeDasharray="4 4"
-          />
-          <ReferenceLine
-            y={humidityOnThreshold}
-            stroke="var(--color-mute)"
-            strokeDasharray="4 4"
-          />
+          {dewPoint ? (
+            ["offLine", "onLine"].map((key) => (
+              <Line
+                key={key}
+                type="monotone"
+                dataKey={key}
+                stroke="var(--color-mute)"
+                strokeWidth={1}
+                strokeDasharray="4 4"
+                dot={false}
+                tooltipType="none"
+                isAnimationActive={false}
+              />
+            ))
+          ) : (
+            <>
+              <ReferenceLine
+                y={humidityOffThreshold}
+                stroke="var(--color-mute)"
+                strokeDasharray="4 4"
+              />
+              <ReferenceLine
+                y={humidityOnThreshold}
+                stroke="var(--color-mute)"
+                strokeDasharray="4 4"
+              />
+            </>
+          )}
           <Line
             type="monotone"
             dataKey="humidity"

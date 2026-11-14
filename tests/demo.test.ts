@@ -78,6 +78,11 @@ test("dehumidifier auto mode locks manual control and switching it on decides at
   const unit = sim.snapshot().dehumidifiers.find(d => d.name === "臥室除濕機")!;
   assert.deepEqual([unit.rule.auto_mode, unit.status.power, unit.rule.last_event], [true, true, "toggled_immediate_on"]);
   assert.equal((await sim.handle(request("/api/hb/dehumidifiers/臥室除濕機/rule", "PUT", { auto_mode: true, threshold: 99 }))).status, 422);
+  const dew = await (await sim.handle(request("/api/hb/dehumidifiers/臥室除濕機/rule", "PUT", { auto_mode: true, threshold_source: "dewpoint" }))).json();
+  assert.equal(dew.rule.measure, "dew_point");
+  assert.equal(dew.rule.dew_point_target, 17);
+  assert.equal(dew.rule.effective_threshold, 58);      // 17°C at the demo's 26°C
+  assert.deepEqual([dew.rule.on_at, dew.rule.off_at], [17.5, 16.7]);
 });
 
 test("schedules by id: add, change, cancel; failed and unknown can only be dismissed", async () => {

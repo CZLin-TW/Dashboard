@@ -2,6 +2,7 @@ import type { LightColorState } from "../light-color";
 import type { Ac, AutoOff, Computer, Dehumidifier, Food, Ir, Schedule, SensorNow, Todo, TodoTemplate, Weather, History,
   DevicesPage } from "../api";
 import type { TheaterSummary } from "../theater";
+import { dewPointOf } from "../dehumidifier";
 import type { HaAutomationLog, HaObservation } from "../home-assistant";
 
 export type Scenario = "normal" | "empty" | "offline" | "error";
@@ -89,9 +90,9 @@ export function createDemoState(scenario: Scenario = "normal", now = Date.now())
       : { modes: ["連續除濕", "防霉抑菌", "目標濕度", "空氣清淨", "AI舒適"], humidity: [40, 45, 50, 55, 60, 65, 70], humidity_needs_mode: "目標濕度" },
     status: { power: offline ? null : power, mode, target, updated_at: iso(120_000), error: offline ? "無法取得除濕機狀態" : "" },
     rule: { auto_mode: auto, sensor_name: sensor, duration_min: 5, threshold, threshold_source: "fixed", effective_threshold: threshold,
-      on_at: threshold + 2, off_at: threshold - 1, phase: auto ? "armed_below" : "disabled", countdown_min: auto ? 3 : null,
+      measure: "humidity", dew_point_target: null, on_at: threshold + 2, off_at: threshold - 1, phase: auto ? "armed_below" : "disabled", countdown_min: auto ? 3 : null,
       last_event: "", last_event_at: null, curve: [], curve_error: "" },
-    sensor_humidity: offline ? null : humidity,
+    sensor_humidity: offline ? null : humidity, sensor_temperature: offline ? null : 26, sensor_dew_point: offline ? null : dewPointOf(26, humidity),
   });
   return {
     schema: 3, scenario, createdAt: now, nextId: 100,

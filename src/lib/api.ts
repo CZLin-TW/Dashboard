@@ -101,8 +101,12 @@ export interface Dehumidifier {
     sensor_name: string;
     duration_min: number;
     threshold: number;
-    threshold_source: "fixed" | "custom";
-    effective_threshold: number;
+    threshold_source: "fixed" | "custom" | "dewpoint";
+    /** 目標濕度（%）。露點模式是依目前室溫換算的值，沒有室溫時為 null。 */
+    effective_threshold: number | null;
+    /** 規則比較的對象：濕度（%）或露點（°C）；on_at／off_at 用同一個單位。 */
+    measure: "humidity" | "dew_point";
+    dew_point_target: number | null;
     on_at: number;
     off_at: number;
     phase: string;
@@ -113,6 +117,8 @@ export interface Dehumidifier {
     curve_error: string;
   };
   sensor_humidity: number | null;
+  sensor_temperature: number | null;
+  sensor_dew_point: number | null;
 }
 
 export interface Computer {
