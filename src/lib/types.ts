@@ -1,11 +1,5 @@
 // 待辦、食品列表共用的日期與緊急程度 helper（資料型別在 lib/api.ts）。
 
-/** 分時目標濕度的一個設定點：從 hour 起套用 threshold，直到下一個設定點。 */
-export interface HumidityCurvePoint {
-  hour: number;
-  threshold: number;
-}
-
 /** 從今天 00:00 算到 expiry（YYYY-MM-DD）還剩幾天；過期回負數。 */
 export function daysUntilExpiry(expiry: string): number {
   const today = new Date();

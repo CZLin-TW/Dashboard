@@ -89,9 +89,10 @@ export function createDemoState(scenario: Scenario = "normal", now = Date.now())
     options: brand === "LG" ? { modes: ["智慧除濕", "快速除濕", "靜音除濕"], humidity: [30, 35, 40, 45, 50, 55, 60, 65, 70], humidity_needs_mode: null }
       : { modes: ["連續除濕", "防霉抑菌", "目標濕度", "空氣清淨", "AI舒適"], humidity: [40, 45, 50, 55, 60, 65, 70], humidity_needs_mode: "目標濕度" },
     status: { power: offline ? null : power, mode, target, updated_at: iso(120_000), error: offline ? "無法取得除濕機狀態" : "" },
-    rule: { auto_mode: auto, sensor_name: sensor, duration_min: 5, threshold, threshold_source: "fixed", effective_threshold: threshold,
-      measure: "humidity", dew_point_target: null, on_at: threshold + 2, off_at: threshold - 1, phase: auto ? "armed_below" : "disabled", countdown_min: auto ? 3 : null,
-      last_event: "", last_event_at: null, curve: [], curve_error: "" },
+    rule: { auto_mode: auto, sensor_name: sensor, duration_min: 5, threshold, threshold_source: "fixed",
+      dew_day: 18, dew_night: 19, night_start: 23, night_end: 7, rh_cap: 65,
+      effective_threshold: threshold, basis: "fixed", dew_in_effect: null, no_temperature: false, on_at: threshold + 2, off_at: threshold - 1, phase: auto ? "armed_below" : "disabled", countdown_min: auto ? 3 : null,
+      last_event: "", last_event_at: null },
     sensor_humidity: offline ? null : humidity, sensor_temperature: offline ? null : 26, sensor_dew_point: offline ? null : dewPointOf(26, humidity),
   });
   return {

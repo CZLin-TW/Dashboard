@@ -9,7 +9,7 @@ import dynamic from "next/dynamic";
  * `/` 與 `/devices` 兩頁的初始 chunk group，而 Next.js 要等 route 的所有 client
  * chunk 到齊才 hydrate——換句話說**家電控制的按鈕要等圖表函式庫下載＋解析完才能按**。
  * DeviceController 是最直接的受害者：它就是家電控制的核心 UI，卻靜態相依
- * AutoModeChart / HumidityCurveChart 這兩張圖。
+ * AutoModeChart 這張圖。
  *
  * 而這些圖預設多半根本看不到：首頁的 SensorChart 收在摺疊區（expanded 預設 false）、
  * 除濕機那兩張只在自動模式開啟時才畫。拆成非同步 chunk 幾乎沒有代價。
@@ -37,12 +37,6 @@ export const SensorChart = dynamic(
 export const AutoModeChart = dynamic(
   () => import("./auto-mode-chart").then((m) => m.AutoModeChart),
   { ssr: false, loading: () => <ChartFallback height={156} /> },
-);
-
-/** 自訂分時目標濕度的預覽圖（只在門檻來源＝自訂時 render）。 */
-export const HumidityCurveChart = dynamic(
-  () => import("./humidity-curve-chart").then((m) => m.HumidityCurveChart),
-  { ssr: false, loading: () => <ChartFallback height={126} /> },
 );
 
 /** PC 卡的使用率 / 溫度雙圖。 */
