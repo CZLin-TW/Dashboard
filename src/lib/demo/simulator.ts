@@ -119,7 +119,8 @@ export function createSimulator(initial = createDemoState(), persist: (state: De
         if (b.dew_night === null || typeof b.dew_night === "number") rule.dew_night = b.dew_night;
         if (typeof b.night_start === "number") rule.night_start = b.night_start;
         if (typeof b.night_end === "number") rule.night_end = b.night_end;
-        if (typeof b.rh_cap === "number") rule.rh_cap = b.rh_cap;
+        if (typeof b.rh_cap_day === "number") rule.rh_cap_day = b.rh_cap_day;
+        if (typeof b.rh_cap_night === "number") rule.rh_cap_night = b.rh_cap_night;
         const turningOn = b.auto_mode === true && !rule.auto_mode;
         rule.auto_mode = b.auto_mode === true;
         const dew = rule.threshold_source === "dewpoint";
@@ -127,8 +128,9 @@ export function createSimulator(initial = createDemoState(), persist: (state: De
         const night = isNight(hour, rule.night_start, rule.night_end);
         const dewNow = night ? rule.dew_night : rule.dew_day;
         rule.effective_threshold = !dew ? rule.threshold : dewTargetHumidity({ dewDay: rule.dew_day, dewNight: rule.dew_night,
-          nightStart: rule.night_start, nightEnd: rule.night_end, rhCap: rule.rh_cap }, unit.sensor_temperature, hour);
-        rule.basis = !dew ? "fixed" : rule.effective_threshold < rule.rh_cap ? (night ? "night" : "day") : "cap";
+          nightStart: rule.night_start, nightEnd: rule.night_end, rhCapDay: rule.rh_cap_day, rhCapNight: rule.rh_cap_night }, unit.sensor_temperature, hour);
+        const cap = night ? rule.rh_cap_night : rule.rh_cap_day;
+        rule.basis = !dew ? "fixed" : rule.effective_threshold < cap ? (night ? "night" : "day") : "cap";
         rule.dew_in_effect = dew ? dewNow : null;
         rule.no_temperature = dew && dewNow !== null && unit.sensor_temperature === null;
         rule.on_at = rule.effective_threshold + 2;

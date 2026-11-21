@@ -102,12 +102,13 @@ export interface Dehumidifier {
     duration_min: number;
     threshold: number;
     threshold_source: "fixed" | "dewpoint";
-    /** 露點模式的設定：日間／夜間露點（°C，夜間 null＝夜間只看上限）、夜間起迄（時）、濕度上限（%）。 */
+    /** 露點模式的設定：日間／夜間露點（°C，夜間 null＝夜間只看上限）、夜間起迄（時）、日間／夜間濕度上限（%）。 */
     dew_day: number;
     dew_night: number | null;
     night_start: number;
     night_end: number;
-    rh_cap: number;
+    rh_cap_day: number;
+    rh_cap_night: number;
     /** 現在的目標濕度（%）與由哪一條線決定：固定、日間露點、夜間露點、濕度上限。 */
     effective_threshold: number;
     basis: "fixed" | "day" | "night" | "cap";

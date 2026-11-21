@@ -79,7 +79,8 @@ export interface DewRule {
   dewNight: number | null;   // null：夜間只看濕度上限
   nightStart: number;
   nightEnd: number;
-  rhCap: number;
+  rhCapDay: number;
+  rhCapNight: number;
 }
 
 /** start 時起到 end 時前（不含）；start > end 時跨午夜；相等時沒有夜間。同 rules.py 的 `is_night`。 */
@@ -88,9 +89,11 @@ export function isNight(hour: number, start: number, end: number): boolean {
   return start < end ? hour >= start && hour < end : hour >= start || hour < end;
 }
 
-/** 某個時刻的目標濕度（%）：當時段的露點換算成濕度，與濕度上限取低者；沒有室溫只看上限。同 rules.py 的 `goal`。 */
+/** 某個時刻的目標濕度（%）：當時段的露點換算成濕度，與當時段的濕度上限取低者；沒有室溫只看上限。同 rules.py 的 `goal`。 */
 export function dewTargetHumidity(rule: DewRule, temperature: number | null, hour: number): number {
-  const dew = isNight(hour, rule.nightStart, rule.nightEnd) ? rule.dewNight : rule.dewDay;
-  if (dew == null || temperature == null) return rule.rhCap;
-  return Math.min(humidityAtDewPoint(temperature, dew), rule.rhCap);
+  const night = isNight(hour, rule.nightStart, rule.nightEnd);
+  const dew = night ? rule.dewNight : rule.dewDay;
+  const cap = night ? rule.rhCapNight : rule.rhCapDay;
+  if (dew == null || temperature == null) return cap;
+  return Math.min(humidityAtDewPoint(temperature, dew), cap);
 }

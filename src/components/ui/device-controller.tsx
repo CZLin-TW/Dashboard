@@ -8,6 +8,7 @@ import { Segment, Dropdown, Field, StatusLine, ControlDetails, SettingGroup, Set
 import { Collapse } from "./collapse";
 // 兩張圖走 lazy-charts 的非同步 chunk：控制面板不該等 recharts 下載完才能互動。
 import { AutoModeChart } from "@/components/devices/lazy-charts";
+import { isNight } from "@/lib/dehumidifier";
 
 // ─────────────────────────────────────────────────────────────
 // 單一裝置的控制（裝置頁、首頁快速控制共用）。HomeButler 的指令在 HA／雲端確認後才回應，
@@ -133,7 +134,7 @@ function RoundStep({ label, disabled, onClick, children }: { label: string; disa
 
 const DURATION_OPTIONS = [0, 5, 10, 15, 20, 25, 30].map((v) => ({ value: v, label: v === 0 ? "立即" : `${v} 分` }));
 // 自動模式的目標濕度（規則自己的門檻，跟機體的目標濕度無關）：固定百分比，或「露點（日夜）」：
-// 日間／夜間露點換算成當下室溫的濕度，再與濕度上限（防霉）取低者，規則在 HomeButler。
+// 日間／夜間露點換算成當下室溫的濕度，再與同時段的濕度上限（防霉）取低者，規則在 HomeButler。
 const DEWPOINT = "dewpoint";
 const THRESHOLD_OPTIONS = [...[45, 50, 55, 60, 65].map((v) => ({ value: String(v), label: `${v}%` })),
   { value: DEWPOINT, label: "露點（日夜）" }];
@@ -141,13 +142,16 @@ const DEW_OPTIONS = [15, 16, 17, 18, 19, 20, 21].map((v) => ({ value: String(v),
 const NO_NIGHT_DEW = "none";
 const NIGHT_DEW_OPTIONS = [...DEW_OPTIONS, { value: NO_NIGHT_DEW, label: "只看上限" }];
 const HOUR_OPTIONS = Array.from({ length: 24 }, (_, h) => ({ value: h, label: `${String(h).padStart(2, "0")}:00` }));
-const CAP_OPTIONS = [55, 60, 65, 70, 75].map((v) => ({ value: v, label: `${v}%` }));
+const CAP_OPTIONS = [50, 55, 60, 65, 70, 75].map((v) => ({ value: v, label: `${v}%` }));
 
 /** 現在的目標由哪一條線決定。 */
 function basisText(rule: Dehumidifier["rule"]): string {
   if (rule.basis === "day") return `日間露點 ${rule.dew_in_effect}°C`;
   if (rule.basis === "night") return `夜間露點 ${rule.dew_in_effect}°C`;
-  if (rule.basis === "cap") return rule.no_temperature ? "沒有室溫，只看濕度上限" : "濕度上限";
+  if (rule.basis === "cap") {
+    const period = isNight(new Date().getHours(), rule.night_start, rule.night_end) ? "夜間" : "日間";
+    return rule.no_temperature ? `沒有室溫，只看${period}濕度上限` : `${period}濕度上限`;
+  }
   return "";
 }
 
@@ -225,6 +229,14 @@ function DehumidifierControl({ unit, page, onChanged, history }: { unit: Dehumid
                 <Dropdown className="w-full" options={NIGHT_DEW_OPTIONS} value={rule.dew_night == null ? NO_NIGHT_DEW : String(rule.dew_night)}
                   disabled={disabled} onSelect={(v) => setRule({ dew_night: v === NO_NIGHT_DEW ? null : Number(v) })} />
               </Field>
+              <Field label="日間濕度上限" className="min-w-0">
+                <Dropdown className="w-full" options={CAP_OPTIONS} value={rule.rh_cap_day} disabled={disabled}
+                  onSelect={(v) => setRule({ rh_cap_day: v })} />
+              </Field>
+              <Field label="夜間濕度上限" className="min-w-0">
+                <Dropdown className="w-full" options={CAP_OPTIONS} value={rule.rh_cap_night} disabled={disabled}
+                  onSelect={(v) => setRule({ rh_cap_night: v })} />
+              </Field>
               <Field label="夜間開始" className="min-w-0">
                 <Dropdown className="w-full" options={HOUR_OPTIONS} value={rule.night_start} disabled={disabled}
                   onSelect={(v) => setRule({ night_start: v })} />
@@ -232,10 +244,6 @@ function DehumidifierControl({ unit, page, onChanged, history }: { unit: Dehumid
               <Field label="夜間結束" className="min-w-0">
                 <Dropdown className="w-full" options={HOUR_OPTIONS} value={rule.night_end} disabled={disabled}
                   onSelect={(v) => setRule({ night_end: v })} />
-              </Field>
-              <Field label="濕度上限" className="min-w-0">
-                <Dropdown className="w-full" options={CAP_OPTIONS} value={rule.rh_cap} disabled={disabled}
-                  onSelect={(v) => setRule({ rh_cap: v })} />
               </Field>
               <p className="col-span-2 text-[11.5px] leading-snug text-mute">
                 現在{unit.sensor_temperature != null ? `室溫 ${unit.sensor_temperature.toFixed(1)}°C，` : ""}目標約 {ruleTarget}%（{basisText(rule)}）。{"露點換算的濕度隨室溫變；高於濕度上限時以上限為準（防霉）。"}
@@ -261,7 +269,7 @@ function DehumidifierControl({ unit, page, onChanged, history }: { unit: Dehumid
           <AutoModeChart sensorHistory={sensorHistory(history, rule.sensor_name)} onSegments={dehumidifierSegments(history, unit.name)}
             humidityOnThreshold={rule.on_at} humidityOffThreshold={rule.off_at}
             dewRule={dew ? { dewDay: rule.dew_day, dewNight: rule.dew_night, nightStart: rule.night_start, nightEnd: rule.night_end,
-              rhCap: rule.rh_cap } : undefined} />
+              rhCapDay: rule.rh_cap_day, rhCapNight: rule.rh_cap_night } : undefined} />
         </ControlDetails>
       )}
     </>
