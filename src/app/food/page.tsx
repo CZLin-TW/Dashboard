@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/device-controls";
 import { expiryLabel, foodUrgency, urgencyRowClass } from "@/lib/types";
 import { useCachedFetch } from "@/hooks/use-cached-fetch";
+import { useRevisions } from "@/hooks/use-revisions";
 import { HB, send, type Food } from "@/lib/api";
 
 const UNITS = ["個", "顆", "瓶", "包", "盒", "小罐", "g", "kg", "ml", "L"];
@@ -21,6 +22,7 @@ const INPUT_BASE =
 
 export default function FoodPage() {
   const { data, loading, hasData, refetch: fetchFood } = useCachedFetch<{ food: Food[] }>(HB("food"), { food: [] });
+  useRevisions(["food"], fetchFood);
   const [showAdd, setShowAdd] = useState(false);
   const [newFood, setNewFood] = useState({ name: "", quantity: "", unit: "個", expiry: "" });
   const [editing, setEditing] = useState<number | null>(null);

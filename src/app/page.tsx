@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useUser } from "@/hooks/use-user";
 import { useCachedFetch } from "@/hooks/use-cached-fetch";
 import { useAutoRefresh } from "@/hooks/use-auto-refresh";
+import { useRevisions } from "@/hooks/use-revisions";
 import { usePinnedDevices } from "@/hooks/use-pinned-devices";
 import { daysUntilExpiry } from "@/lib/types";
 import { HB, type DevicesPage, type HomePage as HomeData, type Weather } from "@/lib/api";
@@ -24,6 +25,7 @@ export default function HomePage() {
   const [deviceExpanded, setDeviceExpanded] = useState(false);
 
   const home = useCachedFetch<HomeData | null>(HB("home"), null);
+  useRevisions(["todos", "food"], home.refetch);
   const devices = useCachedFetch<DevicesPage | null>(HB("devices"), null);
   // Faster while a device panel is open; otherwise every 30 s for the tiles.
   useAutoRefresh(devices.refetch, deviceExpanded ? 7_000 : 30_000, 0);

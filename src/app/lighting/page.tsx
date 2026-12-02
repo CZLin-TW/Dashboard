@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useCachedFetch } from "@/hooks/use-cached-fetch";
+import { useRevisions } from "@/hooks/use-revisions";
 import { HB } from "@/lib/api";
 import {
   Home,
@@ -124,6 +125,7 @@ export default function LightingPage() {
   // Read through the shared cache like every other page: the last answer shows at once, a fresh one
   // replaces it (2026-10-26). Drafts and selections follow each new answer.
   const lighting = useCachedFetch<LightingPayload | null>(HB("lighting"), null);
+  useRevisions(["lighting"], lighting.refetch);
   const loading = lighting.loading && !lighting.hasData;
   const error = lighting.error ?? "";
   const loadAreas = lighting.refetch;

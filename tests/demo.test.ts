@@ -117,6 +117,12 @@ test("to-dos: private ones of others are not shown, read-only refuse edits, comp
   assert.equal(todoSpan({ due_date: "2026-12-09", due_time: "14:00", end_date: null, end_time: "16:00" }), "14:00–16:00");
   assert.equal(todoSpan({ due_date: "2026-12-09", due_time: "22:00", end_date: "2026-12-10", end_time: "06:00" }), "22:00 → 12/10 06:00");
   assert.equal(todoSpan({ due_date: "2026-12-24", due_time: null, end_date: "2026-12-26", end_time: null }), "→ 12/26");
+  const revs = async () => (await (await sim.handle(request("/api/hb/revisions"))).json()) as Record<string, number>;
+  const before = await revs();
+  await sim.handle(request("/api/hb/todos", "POST", { title: "回電", due_date: "2026-12-01" }));
+  const after = await revs();
+  assert.equal(after.todos, before.todos + 1);
+  assert.equal(after.food, before.food);
   assert.equal((await sim.handle(request(`/api/hb/todos/${made.item.id}/complete`, "POST"))).status, 200);
   assert.equal((await sim.handle(request(`/api/hb/todos/${made.item.id}/complete`, "POST"))).status, 409);
   assert.equal((await sim.handle(request("/api/hb/todo-templates", "POST", { title: "澆花", rule: "weekly", weekdays: [1] }))).status, 200);
@@ -162,6 +168,7 @@ test("the door to HomeButler lists every path and role; the tablet gets the devi
   assert.notEqual(findRule("GET", "devices", "remote"), null);
   assert.notEqual(findRule("POST", "devices/ac/客廳冷氣", "remote"), "forbidden");
   assert.equal(findRule("GET", "todos", "remote"), "forbidden");
+  assert.notEqual(findRule("GET", "revisions", "remote"), "forbidden");
   assert.equal(findRule("PATCH", "lighting/areas/1", "remote"), "forbidden");
   assert.equal(findRule("GET", "system/status", "member"), null);
   assert.equal(findRule("DELETE", "devices", "member"), null);

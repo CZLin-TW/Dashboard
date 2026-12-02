@@ -18,6 +18,7 @@ import { HB, send, type RecurrenceRule, type Todo, type TodoPage, type TodoTempl
 import { TodoAreaPicker } from "@/components/todo-area-picker";
 import { useUser } from "@/hooks/use-user";
 import { useCachedFetch } from "@/hooks/use-cached-fetch";
+import { useRevisions } from "@/hooks/use-revisions";
 import { useCompleteTodo } from "@/hooks/use-complete-todo";
 
 // 週期任務的頻率選項 + 星期 + 月日。
@@ -77,6 +78,7 @@ export default function TodosPage() {
   const [editing, setEditing] = useState<number | null>(null);
   const [editTodo, setEditTodo] = useState<Draft>(EMPTY_DRAFT);
   const { completeTodo, isCompleting } = useCompleteTodo(refetch);
+  useRevisions(["todos"], refetch);          // changes from LINE, Google, Notion or someone else show up on their own
   const [recurEnabled, setRecurEnabled] = useState(false);
   const [recur, setRecur] = useState<RecurState>(RECUR_DEFAULT);
   const lightingAreas = data.light_areas;

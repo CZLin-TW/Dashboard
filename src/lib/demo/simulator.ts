@@ -17,6 +17,10 @@ const STATUS_LABEL: Record<Schedule["status"], string> = { pending: "待執行",
 export function createSimulator(initial = createDemoState(), persist: (state: DemoState) => void = () => {}) {
   const state = structuredClone(initial);
   const nextId = () => state.nextId++;
+  // HomeButler's /v2/revisions: one number per kind, moved by every successful change (not saved).
+  const revisions = { todos: 1, food: 1, schedules: 1, devices: 1, lighting: 1 };
+  const kindOf = (p: string) => p.startsWith("todo") ? "todos" : p.startsWith("food") ? "food" : p.startsWith("schedules") ? "schedules"
+    : p.startsWith("lighting") ? "lighting" : p.startsWith("devices") || p.startsWith("rooms") ? "devices" : null;
 
   async function dispatch(request: Request): Promise<Response> {
     const url = new URL(request.url);
@@ -50,6 +54,7 @@ export function createSimulator(initial = createDemoState(), persist: (state: De
       switch (p) {
         case "devices": return json(devicesPage(state));
         case "history": return json(history(state));
+        case "revisions": return json(revisions);
         case "home": return json({ todos: visible.filter(t => t.due_date && t.due_date <= dateAt(5)).slice(0, 5).map(clean),
           food: state.food.filter(f => f.expires_on && f.expires_on <= dateAt(5)) });
         case "todos": return json({ todos: visible.map(clean), templates: state.templates.filter(t => t.active).map(({ active, ...t }) => { void active; return t; }),
@@ -321,7 +326,11 @@ export function createSimulator(initial = createDemoState(), persist: (state: De
     async handle(request: Request) {
       if (request.signal.aborted) throw request.signal.reason;
       const response = await dispatch(request);
-      if (response.ok && request.method !== "GET") persist(structuredClone(state));
+      if (response.ok && request.method !== "GET") {
+        const kind = kindOf(new URL(request.url).pathname.replace(/^\/api\/hb\//, ""));
+        if (kind) revisions[kind]++;
+        persist(structuredClone(state));
+      }
       return response;
     },
   };

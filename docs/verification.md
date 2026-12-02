@@ -1,3 +1,7 @@
+## 2026-12-02 v1.91.0：別處的變動自己出現
+
+TypeScript、ESLint（只有既有的一則警告）、45 項隔離測試通過（demo 的 `/v2/revisions` 在新增待辦後只動 todos；遙控器可以問）。demo 390px 用 Playwright 驅動本機 Chrome：開著待辦頁，在同一個分頁背後直接呼叫 API 新增一筆（畫面不知道），**不重新整理，13 秒後那筆自己出現**。`npm run demo` 不再改 `AGENTS.md`。**未接正式資料**；HomeButler 端的版本號在它自己的測試驗證。
+
 ## 2026-12-02 v1.90.0：待辦的時段與跨日
 
 TypeScript、ESLint（只有既有的一則警告）、45 項隔離測試通過（待辦那項加上結束時間的新增、錯誤結束被擋、`todoSpan` 的三種寫法）。demo 390px 用 Playwright 驅動本機 Chrome 目視：清單出現「14:00–16:00 · 來自 Google 日曆」「12/06 → 12/8」；新增表單有「結束日期（跨日才填）」與「開始 到 結束」兩格時間；編輯表單多一行「結束」。編輯列的日期、時間欄在 390px 寬的 Chrome 會被截斷（原本那一行就是如此，新的一行與它一致），iPhone Safari 未實測。`next dev` 設了 `agentRules: false` 之後不再改 `AGENTS.md`。**未接正式資料**；後端的規則與 Google 同步另在 HomeButler 的測試驗證。

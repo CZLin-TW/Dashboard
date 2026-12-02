@@ -12,6 +12,7 @@ const NAME = "[^/]+";
 export const RULES: Rule[] = [
   { method: "GET", path: /^devices$/, roles: BOTH },
   { method: "GET", path: /^history$/, roles: BOTH },
+  { method: "GET", path: /^revisions$/, roles: BOTH },        // only "which kind changed" numbers, no data
   { method: "POST", path: new RegExp(`^devices/(ac|ir)/${NAME}$`), roles: BOTH, timeoutMs: 35_000 },
   { method: "GET", path: /^theater$/, roles: BOTH },
   { method: "POST", path: /^theater\/flags$/, roles: BOTH },
