@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { CheckSquare, Check, Lightbulb } from "lucide-react";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
-import { todoUrgency, urgencyRowClass, relativeDateLabel } from "@/lib/types";
+import { todoSpan, todoUrgencyOf, urgencyRowClass, relativeDateLabel } from "@/lib/types";
 import type { Todo } from "@/lib/api";
 import { useCompleteTodo } from "@/hooks/use-complete-todo";
 
@@ -41,7 +41,7 @@ export function TodoListCard({ todos, onCompleted, statusText }: Props) {
           {todos.map((todo) => {
             const completing = isCompleting(todo);
             const lightNotify = todo.light_reminder;
-            const urgency = todoUrgency(todo.due_date ?? "", todo.due_time ?? "");
+            const urgency = todoUrgencyOf(todo);
             const urgencyCls = urgencyRowClass(urgency);
             const hoverCls = urgencyCls ? "" : "hover:bg-elevated/50";
             return (
@@ -69,7 +69,7 @@ export function TodoListCard({ todos, onCompleted, statusText }: Props) {
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-medium text-foreground">
                   {todo.title}
-                  {todo.due_time && <span className="num ml-1.5 text-xs text-mute">{todo.due_time}</span>}
+                  {todoSpan(todo) && <span className="num ml-1.5 text-xs text-mute">{todoSpan(todo)}</span>}
                   {lightNotify && <Lightbulb className="ml-1.5 inline h-3 w-3 text-amber" strokeWidth={2} />}
                   </span>
                 <span className="num mt-1 block text-[11px] leading-relaxed text-mute">

@@ -13,7 +13,7 @@ import {
   Dropdown,
   Stepper,
 } from "@/components/ui/device-controls";
-import { todoUrgency, urgencyRowClass, relativeDateLabel } from "@/lib/types";
+import { todoSpan, todoUrgencyOf, urgencyRowClass, relativeDateLabel } from "@/lib/types";
 import { HB, send, type RecurrenceRule, type Todo, type TodoPage, type TodoTemplate } from "@/lib/api";
 import { TodoAreaPicker } from "@/components/todo-area-picker";
 import { useUser } from "@/hooks/use-user";
@@ -56,8 +56,11 @@ interface RecurState {
 }
 const RECUR_DEFAULT: RecurState = { type: "daily", weekdays: [], monthDay: 1, interval: 3, startDate: "", endDate: "" };
 
-interface Draft { title: string; date: string; time: string; visibility: "private" | "public"; light: boolean; areas: number[] }
-const EMPTY_DRAFT: Draft = { title: "", date: "", time: "", visibility: "private", light: false, areas: [] };
+interface Draft {
+  title: string; date: string; time: string; endDate: string; endTime: string;
+  visibility: "private" | "public"; light: boolean; areas: number[];
+}
+const EMPTY_DRAFT: Draft = { title: "", date: "", time: "", endDate: "", endTime: "", visibility: "private", light: false, areas: [] };
 
 // 不放 w-full 在 base，避免 flex item 被同時套 flex-1 + w-full 後在
 // Chrome desktop 的 <input type="date"> 上被擠扁；單一 input 場合 caller 自己加 w-full。
@@ -137,6 +140,8 @@ export default function TodosPage() {
     if (!newTodo.date) return;
     void run(() => send("POST", "todos", {
       title: newTodo.title.trim(), due_date: newTodo.date, due_time: hasTime ? newTodo.time || null : null,
+      end_date: newTodo.endDate && newTodo.endDate !== newTodo.date ? newTodo.endDate : null,
+      end_time: hasTime ? newTodo.endTime || null : null,
       visibility: newTodo.visibility, light_reminder: useLight, light_area_ids: useLight ? newTodo.areas : undefined,
     }), resetAddForm);
   }
@@ -149,7 +154,8 @@ export default function TodosPage() {
 
   function startEdit(todo: Todo) {
     setEditing(todo.id);
-    setEditTodo({ title: todo.title, date: todo.due_date ?? "", time: todo.due_time ?? "", visibility: todo.visibility,
+    setEditTodo({ title: todo.title, date: todo.due_date ?? "", time: todo.due_time ?? "", endDate: todo.end_date ?? "",
+      endTime: todo.end_time ?? "", visibility: todo.visibility,
       light: todo.light_reminder, areas: todo.light_reminder ? todo.light_area_ids : [] });
   }
 
@@ -161,6 +167,9 @@ export default function TodosPage() {
     if (editTodo.title !== todo.title) changes.title = editTodo.title;
     if (editTodo.date !== (todo.due_date ?? "")) changes.due_date = editTodo.date;
     if (editTodo.time !== (todo.due_time ?? "")) changes.due_time = editTodo.time;
+    // 只改開始、沒動結束：不送結束，後端會讓結束跟著移、長度不變。
+    if (editTodo.endDate !== (todo.end_date ?? "")) changes.end_date = editTodo.endDate;
+    if (editTodo.endTime !== (todo.end_time ?? "")) changes.end_time = editTodo.endTime;
     if (editTodo.visibility !== todo.visibility) changes.visibility = editTodo.visibility;
     if (editTodo.light !== todo.light_reminder) changes.light_reminder = editTodo.light;
     if (areasChanged) changes.light_area_ids = editTodo.areas;
@@ -201,14 +210,25 @@ export default function TodosPage() {
             </label>
 
             {!recurEnabled ? (
-              <Field label="日期 *">
-                <input
-                  type="date"
-                  value={newTodo.date}
-                  onChange={(e) => setNewTodo((p) => ({ ...p, date: e.target.value }))}
-                  className={`w-full ${INPUT_BASE} appearance-none`}
-                />
-              </Field>
+              <div className="flex gap-2">
+                <Field label="日期 *" className="flex-1">
+                  <input
+                    type="date"
+                    value={newTodo.date}
+                    onChange={(e) => setNewTodo((p) => ({ ...p, date: e.target.value }))}
+                    className={`w-full ${INPUT_BASE} appearance-none`}
+                  />
+                </Field>
+                <Field label="結束日期（跨日才填）" className="flex-1">
+                  <input
+                    type="date"
+                    value={newTodo.endDate}
+                    min={newTodo.date || undefined}
+                    onChange={(e) => setNewTodo((p) => ({ ...p, endDate: e.target.value }))}
+                    className={`w-full ${INPUT_BASE} appearance-none`}
+                  />
+                </Field>
+              </div>
             ) : (
               <div className="space-y-3 rounded-[12px] bg-elevated/40 p-3">
                 <Field label="頻率">
@@ -301,19 +321,30 @@ export default function TodosPage() {
                   onChange={() => {
                     const next = !hasTime;
                     setHasTime(next);
-                    if (!next) setNewTodo((p) => ({ ...p, time: "", light: false, areas: [] }));
+                    if (!next) setNewTodo((p) => ({ ...p, time: "", endTime: "", light: false, areas: [] }));
                   }}
                   className="h-3.5 w-3.5 rounded border-line accent-cool"
                 />
                 指定時間
               </label>
               {hasTime && (
-                <input
-                  type="time"
-                  value={newTodo.time}
-                  onChange={(e) => setNewTodo((p) => ({ ...p, time: e.target.value }))}
-                  className={`mt-2 w-full ${INPUT_BASE} appearance-none`}
-                />
+                <div className="mt-2 flex items-center gap-2">
+                  <input
+                    type="time"
+                    value={newTodo.time}
+                    onChange={(e) => setNewTodo((p) => ({ ...p, time: e.target.value }))}
+                    className={`flex-1 min-w-0 ${INPUT_BASE} appearance-none`}
+                    aria-label="開始時間"
+                  />
+                  <span className="text-xs text-mute">到</span>
+                  <input
+                    type="time"
+                    value={newTodo.endTime}
+                    onChange={(e) => setNewTodo((p) => ({ ...p, endTime: e.target.value }))}
+                    className={`flex-1 min-w-0 ${INPUT_BASE} appearance-none`}
+                    aria-label="結束時間（選填）"
+                  />
+                </div>
               )}
             </div>
             <label
@@ -400,10 +431,12 @@ export default function TodosPage() {
                         onChange={(e) => setEditTodo((p) => ({
                           ...p,
                           time: e.target.value,
+                          endTime: e.target.value ? p.endTime : "",
                           light: e.target.value ? p.light : false,
                           areas: e.target.value ? p.areas : [],
                         }))}
                         className={`w-28 ${INPUT_BASE}`}
+                        aria-label="開始時間"
                       />
                       <select
                         value={editTodo.visibility}
@@ -413,6 +446,25 @@ export default function TodosPage() {
                         <option value="private">私人</option>
                         <option value="public">公開</option>
                       </select>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="shrink-0 text-xs text-mute">結束</span>
+                      <input
+                        type="date"
+                        value={editTodo.endDate}
+                        min={editTodo.date || undefined}
+                        onChange={(e) => setEditTodo((p) => ({ ...p, endDate: e.target.value }))}
+                        className={`flex-1 min-w-0 ${INPUT_BASE}`}
+                        aria-label="結束日期（跨日才填）"
+                      />
+                      <input
+                        type="time"
+                        value={editTodo.endTime}
+                        disabled={!editTodo.time}
+                        onChange={(e) => setEditTodo((p) => ({ ...p, endTime: e.target.value }))}
+                        className={`w-28 ${INPUT_BASE} disabled:opacity-40`}
+                        aria-label="結束時間"
+                      />
                     </div>
                     <label
                       className={`flex items-center gap-2 text-[12.5px] select-none ${
@@ -458,7 +510,7 @@ export default function TodosPage() {
               const isPublic = todo.visibility === "public";
               const lightNotify = todo.light_reminder;
               const lightAreaName = todo.light_area_ids.map(areaName).join("、");
-              const urgency = todoUrgency(todo.due_date ?? "", todo.due_time ?? "");
+              const urgency = todoUrgencyOf(todo);
               const urgencyCls = urgencyRowClass(urgency);
               // 已 highlight 的 row 不再加 hover bg（會 muddy 兩層底色）
               const hoverCls = urgencyCls ? "" : "hover:bg-elevated/50";
@@ -466,10 +518,10 @@ export default function TodosPage() {
               const rel = relativeDateLabel(todo.due_date ?? "");
               // 第二行：私人／公開、日期（相對日）時間、燈光區域、負責人、來源。手機上維持兩行，動作收在「⋯」。
               const meta = [
-                todo.due_date ? `${shortDate(todo.due_date)}${rel ? `(${rel})` : ""}${todo.due_time ? ` ${todo.due_time}` : ""}` : null,
+                todo.due_date ? `${shortDate(todo.due_date)}${rel ? `(${rel})` : ""}${todoSpan(todo) ? ` ${todoSpan(todo)}` : ""}` : null,
                 lightNotify && lightAreaName ? lightAreaName : null,
                 todo.assignee && todo.assignee !== myName ? todo.assignee : null,
-                todo.source === "notion" ? "來自 Notion" : null,
+                todo.source === "notion" ? "來自 Notion" : todo.source === "google" ? "來自 Google 日曆" : null,
               ].filter(Boolean).join(" · ");
 
               return (

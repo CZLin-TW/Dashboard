@@ -37,6 +37,31 @@ export function todoUrgency(date: string, time: string): Urgency {
   return dueAt.getTime() < Date.now() ? "overdue" : "today";
 }
 
+interface TimedTodo { due_date: string | null; due_time: string | null; end_date?: string | null; end_time?: string | null }
+
+const monthDay = (iso: string) => `${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10))}`;
+
+/** 日期後面的時間：14:00／14:00–16:00／22:00 → 12/10 06:00／→ 12/26（全天跨日）。
+ *  與 HomeButler 的 show_span 同一套寫法，LINE、Dashboard、日曆看到的時間一樣。 */
+export function todoSpan(todo: TimedTodo): string {
+  if (!todo.due_time) return todo.end_date ? `→ ${monthDay(todo.end_date)}` : "";
+  if (!todo.end_time) return todo.due_time;
+  if (todo.end_date) return `${todo.due_time} → ${monthDay(todo.end_date)} ${todo.end_time}`;
+  return `${todo.due_time}–${todo.end_time}`;
+}
+
+/** 有結束的待辦：進行中算 today，過了結束才算 overdue（與 LINE 的逾時提醒一致）；沒有結束的照舊看開始。 */
+export function todoUrgencyOf(todo: TimedTodo): Urgency {
+  if (!todo.due_date) return "normal";
+  if (!todo.end_date && !todo.end_time) return todoUrgency(todo.due_date, todo.due_time ?? "");
+  const endDay = todo.end_date ?? todo.due_date;
+  const after = todoUrgency(endDay, todo.end_time ?? "");
+  if (after === "overdue") return "overdue";
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return new Date(todo.due_date).setHours(0, 0, 0, 0) <= today.getTime() ? "today" : "normal";
+}
+
 /** 食品 urgency：純看過期日跟今天的日曆天差距。 */
 export function foodUrgency(expiry: string): Urgency {
   const days = daysUntilExpiry(expiry);

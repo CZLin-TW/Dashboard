@@ -81,7 +81,7 @@ export function createDemoState(scenario: Scenario = "normal", now = Date.now())
     due_local: local(offset, time), source: "user", status: "pending", status_label: "待執行", result: "", created_by: DEMO_MEMBER,
     editable: true, ...extra });
   const todo = (id: number, title: string, offset: number, extra: Partial<Todo & { owner: string }> = {}) => ({
-    id, title, due_date: dateAt(offset, now), due_time: null, assignee: DEMO_MEMBER, visibility: "private" as const, status: "open" as const,
+    id, title, due_date: dateAt(offset, now), due_time: null, end_date: null, end_time: null, assignee: DEMO_MEMBER, visibility: "private" as const, status: "open" as const,
     source: "local" as const, read_only: false, light_reminder: false, light_area_ids: [], template_id: null, owner: DEMO_MEMBER, ...extra });
   const dehumidifier = (name: string, location: string, brand: "Panasonic" | "LG", power: boolean, mode: string, target: string,
     auto: boolean, sensor: string, threshold: number, humidity: number): Dehumidifier => ({
@@ -142,6 +142,8 @@ export function createDemoState(scenario: Scenario = "normal", now = Date.now())
       todo(1, "清洗冷氣濾網", -1, { due_time: "19:00", light_reminder: true, light_area_ids: [1, 2] }),
       todo(2, "倒垃圾", 0, { due_time: "20:00", visibility: "public", light_reminder: true, light_area_ids: [1], template_id: 1 }),
       todo(3, "購買洗衣精", 2, { visibility: "public" }),
+      todo(6, "家長會", 1, { due_time: "14:00", end_time: "16:00", source: "google" }),
+      todo(7, "出差", 4, { end_date: dateAt(6, now) }),
       todo(4, "行事曆範例（唯讀）", 3, { source: "notion", read_only: true }),
       todo(5, "另一位成員的私人事項", 1, { assignee: "其他成員", owner: "其他成員" }),
     ],

@@ -191,7 +191,11 @@ export function createSimulator(initial = createDemoState(), persist: (state: De
     if (p === "todos" && method === "POST") {
       if (!str(b.title).trim() || !b.due_date) return error("事項與日期必填", 409);
       if (b.light_reminder && !areaIds(b.light_area_ids)) return error("請選擇有效的提醒區域", 409);
+      const end = demoEnd(str(b.due_date), b.due_time ? str(b.due_time) : null, b.end_date ? str(b.end_date) : null,
+        b.end_time ? str(b.end_time) : null);
+      if (typeof end === "string") return error(end, 409);
       const t = { id: nextId(), title: str(b.title).trim(), due_date: str(b.due_date), due_time: b.due_time ? str(b.due_time) : null,
+        end_date: end[0], end_time: end[1],
         assignee: DEMO_MEMBER, visibility: b.visibility === "public" ? "public" as const : "private" as const, status: "open" as const,
         source: "local" as const, read_only: false, light_reminder: b.light_reminder === true && !!b.due_time,
         light_area_ids: b.light_reminder ? (b.light_area_ids as number[]) ?? [] : [], template_id: null, owner: DEMO_MEMBER };
@@ -209,6 +213,13 @@ export function createSimulator(initial = createDemoState(), persist: (state: De
         if (b.title !== undefined) t.title = str(b.title);
         if (b.due_date !== undefined) t.due_date = str(b.due_date);
         if (b.due_time !== undefined) t.due_time = b.due_time ? str(b.due_time) : null;
+        if (b.end_date !== undefined || b.end_time !== undefined || !t.due_time) {
+          const end = demoEnd(t.due_date ?? "", t.due_time,
+            b.end_date !== undefined ? (b.end_date ? str(b.end_date) : null) : t.end_date,
+            !t.due_time ? null : b.end_time !== undefined ? (b.end_time ? str(b.end_time) : null) : t.end_time);
+          if (typeof end === "string") return error(end, 409);
+          [t.end_date, t.end_time] = end;
+        }
         if (b.visibility === "public" || b.visibility === "private") t.visibility = b.visibility;
         if (typeof b.light_reminder === "boolean") t.light_reminder = b.light_reminder && !!t.due_time;
         if (Array.isArray(b.light_area_ids)) t.light_area_ids = b.light_area_ids as number[];
@@ -332,4 +343,16 @@ export function demoFetch(simulator: ReturnType<typeof createSimulator>, origin:
     }
     return original(input, init);
   };
+}
+
+/** The same rules as HomeButler's check_end, simplified for the demo: [end_date, end_time] or the error. */
+function demoEnd(day: string, at: string | null, endDay: string | null, endAt: string | null): [string | null, string | null] | string {
+  if (!endDay && !endAt) return [null, null];
+  if (!at) {
+    if (endAt) return "❌ 要先有開始時間才能設結束時間";
+    return endDay && endDay > day ? [endDay, null] : "❌ 結束日期要在開始日期之後";
+  }
+  if (!endAt) return "❌ 跨日的待辦也要有結束時間";
+  if (`${endDay ?? day} ${endAt}` <= `${day} ${at}`) return "❌ 結束要在開始之後";
+  return [endDay && endDay !== day ? endDay : null, endAt];
 }

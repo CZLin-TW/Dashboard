@@ -12,6 +12,7 @@ import { findRule } from "../src/lib/hb-rules";
 import { haIsFresh, observationText } from "../src/lib/home-assistant";
 import { byRoom, devicesOf, presenceOf, roomGroups, sensorHistory, acSegments } from "../src/lib/devices";
 import type { DevicesPage, History, TodoPage } from "../src/lib/api";
+import { todoSpan } from "../src/lib/types";
 
 const origin = "http://dashboard.test";
 const request = (path: string, method = "GET", body?: unknown) =>
@@ -110,6 +111,12 @@ test("to-dos: private ones of others are not shown, read-only refuse edits, comp
   const made = await (await sim.handle(request("/api/hb/todos", "POST", { title: "買菜", due_date: "2026-12-01", due_time: "18:00",
     light_reminder: true, light_area_ids: [1] }))).json();
   assert.equal((await sim.handle(request(`/api/hb/todos/${made.item.id}`, "PATCH", { light_area_ids: [99] }))).status, 409);
+  const ranged = await (await sim.handle(request(`/api/hb/todos/${made.item.id}`, "PATCH", { end_time: "19:30" }))).json();
+  assert.equal(ranged.item.end_time, "19:30");
+  assert.equal((await sim.handle(request(`/api/hb/todos/${made.item.id}`, "PATCH", { end_time: "17:00" }))).status, 409);
+  assert.equal(todoSpan({ due_date: "2026-12-09", due_time: "14:00", end_date: null, end_time: "16:00" }), "14:00–16:00");
+  assert.equal(todoSpan({ due_date: "2026-12-09", due_time: "22:00", end_date: "2026-12-10", end_time: "06:00" }), "22:00 → 12/10 06:00");
+  assert.equal(todoSpan({ due_date: "2026-12-24", due_time: null, end_date: "2026-12-26", end_time: null }), "→ 12/26");
   assert.equal((await sim.handle(request(`/api/hb/todos/${made.item.id}/complete`, "POST"))).status, 200);
   assert.equal((await sim.handle(request(`/api/hb/todos/${made.item.id}/complete`, "POST"))).status, 409);
   assert.equal((await sim.handle(request("/api/hb/todo-templates", "POST", { title: "澆花", rule: "weekly", weekdays: [1] }))).status, 200);

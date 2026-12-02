@@ -8,10 +8,13 @@ export interface Todo {
   title: string;
   due_date: string | null;
   due_time: string | null;
+  /** Optional end: end_time alone = the same day; end_date only when it ends on a later day. */
+  end_date: string | null;
+  end_time: string | null;
   assignee: string | null;
   visibility: "private" | "public";
   status: "open" | "done";
-  source: "local" | "notion";
+  source: "local" | "notion" | "google";
   read_only: boolean;
   light_reminder: boolean;
   light_area_ids: number[];

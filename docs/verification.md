@@ -1,3 +1,7 @@
+## 2026-12-02 v1.90.0：待辦的時段與跨日
+
+TypeScript、ESLint（只有既有的一則警告）、45 項隔離測試通過（待辦那項加上結束時間的新增、錯誤結束被擋、`todoSpan` 的三種寫法）。demo 390px 用 Playwright 驅動本機 Chrome 目視：清單出現「14:00–16:00 · 來自 Google 日曆」「12/06 → 12/8」；新增表單有「結束日期（跨日才填）」與「開始 到 結束」兩格時間；編輯表單多一行「結束」。編輯列的日期、時間欄在 390px 寬的 Chrome 會被截斷（原本那一行就是如此，新的一行與它一致），iPhone Safari 未實測。`next dev` 設了 `agentRules: false` 之後不再改 `AGENTS.md`。**未接正式資料**；後端的規則與 Google 同步另在 HomeButler 的測試驗證。
+
 ## 2026-11-21 v1.89.0：濕度上限分日夜
 
 TypeScript、ESLint（只有既有的一則警告）、45 項隔離測試通過（除濕機那項改成日間／夜間上限）。demo 390px 用 Playwright 驅動本機 Chrome 目視：露點模式出現「日間濕度上限」「夜間濕度上限」（60%／65%），自動模式那一行寫「目標 約 60%（日間濕度上限）」。頁面沒有錯誤。**未接正式資料、未用真的除濕機驗證**。
@@ -12,7 +16,7 @@ TypeScript、ESLint（只有既有的一則警告）、45 項隔離測試通過�
 
 ## 2026-11-10 Next.js 16.4.6（安全性更新，版本號不變）
 
-Next.js 與 eslint-config-next 由 16.2.1 升到 16.4.6，其餘相依套件以 `npm audit fix` 更新；`npm audit --omit=dev` 由 6 個弱點（含 Proxy 繞過）變成 0，開發工具仍有一組中度的（minimatch，不進正式環境）。TypeScript、ESLint（新規則對登出後的整頁導向多一則警告，是刻意的整頁重新載入，不改）、45 項隔離測試、正式建置通過。demo 模式只用 curl 確認首頁與裝置頁回 200、Proxy 照舊擋下 demo 的 API（503）；**沒有用瀏覽器目視，也未接正式資料**。注意：這版 `next dev`（含 `npm run demo`）每次啟動都會在 `AGENTS.md` 結尾補一段說明，沒有提交，跑完 demo 後用 `git checkout AGENTS.md` 還原。
+Next.js 與 eslint-config-next 由 16.2.1 升到 16.4.6，其餘相依套件以 `npm audit fix` 更新；`npm audit --omit=dev` 由 6 個弱點（含 Proxy 繞過）變成 0，開發工具仍有一組中度的（minimatch，不進正式環境）。TypeScript、ESLint（新規則對登出後的整頁導向多一則警告，是刻意的整頁重新載入，不改）、45 項隔離測試、正式建置通過。demo 模式只用 curl 確認首頁與裝置頁回 200、Proxy 照舊擋下 demo 的 API（503）；**沒有用瀏覽器目視，也未接正式資料**。（當時 `next dev` 每次啟動都會在 `AGENTS.md` 結尾補一段說明；v1.90.0 起設 `agentRules: false` 關掉。）
 
 ## 2026-10-29 v1.86.0：背景服務
 
