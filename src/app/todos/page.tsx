@@ -129,8 +129,8 @@ export default function TodosPage() {
       if (!recurValid) return;
       const body: Record<string, unknown> = {
         title: newTodo.title.trim(), rule: recur.type, visibility: newTodo.visibility,
-        due_time: hasTime ? newTodo.time || null : null, light_reminder: useLight,
-        light_area_ids: useLight ? newTodo.areas : undefined, end_date: recur.endDate || undefined,
+        due_time: hasTime ? newTodo.time || null : null, end_time: hasTime ? newTodo.endTime || null : null,
+        light_reminder: useLight, light_area_ids: useLight ? newTodo.areas : undefined, end_date: recur.endDate || undefined,
       };
       if (recur.type === "weekly") body.weekdays = recur.weekdays;
       if (recur.type === "monthly") body.month_day = recur.monthDay;

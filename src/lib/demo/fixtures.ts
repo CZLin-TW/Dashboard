@@ -147,7 +147,7 @@ export function createDemoState(scenario: Scenario = "normal", now = Date.now())
       todo(4, "行事曆範例（唯讀）", 3, { source: "notion", read_only: true }),
       todo(5, "另一位成員的私人事項", 1, { assignee: "其他成員", owner: "其他成員" }),
     ],
-    templates: empty ? [] : [{ id: 1, title: "倒垃圾", rule: "daily", weekdays: [], month_day: null, interval_days: null, due_time: "20:00",
+    templates: empty ? [] : [{ id: 1, title: "倒垃圾", rule: "daily", weekdays: [], month_day: null, interval_days: null, due_time: "20:00", end_time: null,
       assignee: DEMO_MEMBER, visibility: "public", light_reminder: true, light_area_ids: [1], start_date: dateAt(-10, now), end_date: null,
       summary: "每天 20:00", active: true }],
     food: empty ? [] : [

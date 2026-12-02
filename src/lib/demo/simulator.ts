@@ -236,9 +236,10 @@ export function createSimulator(initial = createDemoState(), persist: (state: De
       if (!str(b.title).trim() || !b.rule) return error("事項與週期必填", 409);
       state.templates.push({ id: nextId(), title: str(b.title), rule: b.rule as never, weekdays: (b.weekdays as number[]) ?? [],
         month_day: (b.month_day as number) ?? null, interval_days: (b.interval_days as number) ?? null, due_time: b.due_time ? str(b.due_time) : null,
+        end_time: b.due_time && b.end_time ? str(b.end_time) : null,
         assignee: DEMO_MEMBER, visibility: b.visibility === "public" ? "public" : "private", light_reminder: b.light_reminder === true,
         light_area_ids: (b.light_area_ids as number[]) ?? [], start_date: str(b.start_date, dateAt(0)), end_date: b.end_date ? str(b.end_date) : null,
-        summary: `${str(b.rule)} ${str(b.due_time)}（模擬模板，不自動生成）`, active: true });
+        summary: `${str(b.rule)} ${str(b.due_time)}${b.due_time && b.end_time ? `–${str(b.end_time)}` : ""}（模擬模板，不自動生成）`, active: true });
       return json({ message: "✅ 已設定週期提醒" });
     }
     m = p.match(/^todo-templates\/(\d+)$/);

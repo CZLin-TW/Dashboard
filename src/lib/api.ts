@@ -31,6 +31,8 @@ export interface TodoTemplate {
   month_day: number | null;
   interval_days: number | null;
   due_time: string | null;
+  /** End of each to-do it makes; earlier than due_time = the next morning. */
+  end_time: string | null;
   assignee: string | null;
   visibility: "private" | "public";
   light_reminder: boolean;

@@ -127,6 +127,9 @@ test("to-dos: private ones of others are not shown, read-only refuse edits, comp
   assert.equal((await sim.handle(request(`/api/hb/todos/${made.item.id}/complete`, "POST"))).status, 409);
   assert.equal((await sim.handle(request("/api/hb/todo-templates", "POST", { title: "澆花", rule: "weekly", weekdays: [1] }))).status, 200);
   assert.equal(((await (await sim.handle(request("/api/hb/todos"))).json()) as TodoPage).templates.length, 2);
+  await sim.handle(request("/api/hb/todo-templates", "POST", { title: "週會", rule: "weekly", weekdays: [1], due_time: "09:00", end_time: "10:00" }));
+  const rules = ((await (await sim.handle(request("/api/hb/todos"))).json()) as TodoPage).templates;
+  assert.equal(rules.find(r => r.title === "週會")!.end_time, "10:00");
 });
 
 test("food by id; using it all up removes it", async () => {
