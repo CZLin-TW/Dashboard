@@ -5,7 +5,7 @@ import { AnimatePresence, motion, useIsPresent, useReducedMotion } from "motion/
 import { ChevronRight, ChevronsUpDown, Settings, type LucideIcon } from "lucide-react";
 import { useOverlay } from "@/hooks/use-overlay";
 import { SheetTitle, SPRING } from "./sheet";
-import { OnPanel, STATUS, StatusBar } from "./status-bar";
+import { OnPanel, STATUS, STATUS_FADE, useStatusBar } from "./status-bar";
 import { TileFace, type Rect, type TileInfo } from "./tile";
 
 function useViewport() {
@@ -40,6 +40,7 @@ function Panel({ panel, onClose }: { panel: OpenPanel; onClose: () => void }) {
   const move = reduce ? { duration: 0 } : SPRING;
 
   useOverlay(present, () => { if (settings) setSettings(false); else onClose(); });
+  useStatusBar(present ? (settings ? STATUS.panelSettings : STATUS.panel) : null);
 
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => { root.current?.focus({ preventScroll: true }); }, []);
@@ -50,7 +51,7 @@ function Panel({ panel, onClose }: { panel: OpenPanel; onClose: () => void }) {
   return (
     <div ref={root} tabIndex={-1} className="fixed inset-0 z-[60]" style={{ pointerEvents: present ? undefined : "none", outline: "none" }} onClick={blank} role="dialog" aria-modal="true" aria-label={panel.face.title}>
       <motion.div className="absolute inset-0" style={{ background: "rgba(38,42,44,0.42)", backdropFilter: "blur(14px)", WebkitBackdropFilter: "blur(14px)" }}
-        initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.28 }} />
+        initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: STATUS_FADE, ease: "easeInOut" }} />
       <motion.div data-panel className="absolute overflow-hidden text-white shadow-[0_30px_80px_-20px_rgba(0,0,0,0.5)]"
         initial={{ ...from, backgroundColor: "rgba(255,255,255,1)" }}
         animate={{ ...to, backgroundColor: "rgba(62,68,72,0.86)" }}
@@ -86,7 +87,6 @@ function Panel({ panel, onClose }: { panel: OpenPanel; onClose: () => void }) {
           )}
         </AnimatePresence>
       </motion.div>
-      {present && <StatusBar color={settings ? STATUS.panelSettings : STATUS.panel} />}
     </div>
   );
 }

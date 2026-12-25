@@ -4,7 +4,7 @@ import { useContext, type ReactNode } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Check, ChevronRight, ChevronsUpDown, X } from "lucide-react";
 import { useOverlay } from "@/hooks/use-overlay";
-import { OnPanel, STATUS, StatusBar } from "./status-bar";
+import { OnPanel, STATUS, STATUS_FADE, useStatusBar } from "./status-bar";
 import { C } from "./tile";
 
 export const SPRING = { type: "spring", stiffness: 330, damping: 34, mass: 0.9 } as const;
@@ -71,11 +71,12 @@ export function DetailSheet({ open, title, onCancel, onSave, saveDisabled, child
   const reduce = useReducedMotion();
   useOverlay(open, onCancel);
   const onPanel = useContext(OnPanel);
-  return (<>
+  useStatusBar(open ? (onPanel ? STATUS.sheetOnPanel : STATUS.sheet) : null);
+  return (
     <AnimatePresence>
       {open && (
         <motion.div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/35 sm:items-center" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-          onClick={(e) => { if (e.target === e.currentTarget) onCancel(); }} role="dialog" aria-modal="true" aria-label={title}>
+          transition={{ duration: STATUS_FADE, ease: "easeInOut" }} onClick={(e) => { if (e.target === e.currentTarget) onCancel(); }} role="dialog" aria-modal="true" aria-label={title}>
           <motion.div className="h-[calc(100%-56px)] w-full overflow-y-auto rounded-t-[34px] bg-background px-5 pb-10 pt-5 sm:h-auto sm:max-h-[86vh] sm:w-[480px] sm:rounded-[34px]"
             initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }} transition={reduce ? { duration: 0 } : SPRING}>
             <div className="mb-5 flex items-center justify-between">
@@ -88,6 +89,5 @@ export function DetailSheet({ open, title, onCancel, onSave, saveDisabled, child
         </motion.div>
       )}
     </AnimatePresence>
-    {open && <StatusBar color={onPanel ? STATUS.sheetOnPanel : STATUS.sheet} />}
-  </>);
+  );
 }
