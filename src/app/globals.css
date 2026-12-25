@@ -28,8 +28,6 @@
   --color-amber-bg: #F5ECD8;     /* 待執行 pill 底色 */
 
   /* 釘選沿用主色，以圖示填滿與淺底區分，不另加紫色。 */
-  --color-pin: var(--color-cool);
-  --color-pin-bg: var(--color-cool-bg);
 
   /* 圖表序列獨立於錯誤色。溫度／濕度／CO₂ 各自一張圖；PC 用量圖把 CPU（同濕度藍）、
      GPU（同溫度陶土）、記憶體畫在同一張，所以記憶體另用青綠——赭黃與陶土疊在一起分不開。 */
