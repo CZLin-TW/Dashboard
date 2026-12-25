@@ -1,7 +1,6 @@
 // The devices page's data, shaped for the cards and charts. HomeButler sends one page (DevicesPage)
 // and the history separately (History); this turns them into one list of devices and the chart series.
 
-import { AirVent, Droplets, Fan, Thermometer, type LucideIcon } from "lucide-react";
 import type { Ac, Computer, Dehumidifier, DevicesPage, History, Ir, SensorNow } from "./api";
 import type { SensorHistoryRaw } from "./sensor";
 import type { AcSegment } from "./ac";
@@ -16,9 +15,6 @@ export type UiDevice =
   | { kind: "ir"; name: string; location: string; ir: Ir }
   | { kind: "dehumidifier"; name: string; location: string; dehumidifier: Dehumidifier }
   | { kind: "sensor"; name: string; location: string; sensor: SensorNow };
-
-export const KIND_LABEL: Record<DeviceKind, string> = { ac: "空調", ir: "IR", dehumidifier: "除濕機", sensor: "感應器" };
-export const KIND_ICON: Record<DeviceKind, LucideIcon> = { ac: AirVent, ir: Fan, dehumidifier: Droplets, sensor: Thermometer };
 
 /** Devices without a room are listed under this, after every room. */
 export const NO_ROOM = "其他";

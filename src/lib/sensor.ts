@@ -51,8 +51,3 @@ export function computeSensorDomains(
     : [Math.max(0, Math.floor(Math.min(...co2s) / 100) * 100 - 100), Math.ceil(Math.max(...co2s) / 100) * 100 + 100];
   return { tempDomain, humDomain, co2Domain };
 }
-
-/** 是否為 CO2 感測器（現在或歷史有 co2 值）——決定要不要畫第三張圖。 */
-export function hasCO2(points: SensorHistoryRaw[], current?: number | null): boolean {
-  return current != null || points.some((p) => p.co2 != null);
-}
