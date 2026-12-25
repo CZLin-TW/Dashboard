@@ -1,6 +1,7 @@
 import { appStorage } from "./storage";
 
-export const CACHE_SCHEMA = "3";
+// Raise this whenever a page needs a field older saved answers lack, or that page breaks on the first open.
+export const CACHE_SCHEMA = "4";
 export interface QueryState { data: unknown; hasData: boolean; loading: boolean; error: string | null; updatedAt: number | null; isStale: boolean; }
 const EMPTY: QueryState = { data: undefined, hasData: false, loading: false, error: null, updatedAt: null, isStale: false };
 type Entry = { state: QueryState; listeners: Set<() => void>; generation: number; controller?: AbortController; pending?: Promise<void> };

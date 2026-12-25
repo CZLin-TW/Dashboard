@@ -13,6 +13,7 @@ export interface LightingArea {
   hue_resource_type?: string;
   owner_type?: string;
   hue_name?: string;
+  /** 家人自己取的名稱；沒取過是空字串，顯示時用 `lightName`。 */
   display_name: string;
   custom_name?: string;
   /** 放在裝置頁的哪個房間；空白＝不屬於任何房間。只影響 Dashboard，不改 HA 的區域。 */
@@ -26,6 +27,8 @@ export interface LightingArea {
 }
 
 export interface LightingPayload { areas: LightingArea[] }
+
+export const lightName = (area: LightingArea) => area.display_name || area.hue_name || area.id;
 
 /** 整個房間、區域或「全家」；單顆燈與內部燈群不列。 */
 export function isLightRoom(area: LightingArea): boolean {

@@ -8,7 +8,7 @@ import { PanelTitle, VSlider } from "@/components/ui/panel";
 import { Group, Row, SelectRow } from "@/components/ui/sheet";
 import type { TileInfo } from "@/components/ui/tile";
 import type { Lighting } from "@/hooks/use-lighting";
-import { autoScene, sceneLabel, splitScenes, type LightingArea } from "@/lib/lighting";
+import { autoScene, lightName, sceneLabel, splitScenes, type LightingArea } from "@/lib/lighting";
 
 const WHITE = "linear-gradient(0deg,#FFB45C 0%,#FFE3BC 45%,#F7FAFF 70%,#BFDCFF 100%)";
 
@@ -19,7 +19,7 @@ export function lightTile(area: LightingArea, lighting: Lighting): TileInfo {
   const on = sure && area.on === true;
   const color = area.color_control;
   return {
-    icon: Lamp, hue: "yellow", on, title: area.display_name,
+    icon: Lamp, hue: "yellow", on, title: lightName(area),
     value: on && typeof area.brightness === "number" ? `${Math.round(area.brightness)}%` : undefined,
     text: !sure ? "狀態未知" : !on ? "關閉"
       : color?.mode === "color" ? "彩色" : color?.mode === "temperature" && color.kelvin ? `${color.kelvin} K` : "已開啟",
@@ -65,12 +65,12 @@ export function LightPanel({ area, lighting }: Props) {
 
   return (
     <>
-      <PanelTitle title={area.display_name} sub={sub} />
+      <PanelTitle title={lightName(area)} sub={sub} />
       <div className="flex w-full flex-1 items-center justify-center gap-10">
-        <VSlider value={brightness ?? level} disabled={disabled} off={!on && brightness === null} label={`${area.display_name}亮度`}
+        <VSlider value={brightness ?? level} disabled={disabled} off={!on && brightness === null} label={`${lightName(area)}亮度`}
           text={`${brightness ?? level}%`} icon={Sun} onChange={setBrightness} onCommit={commitBrightness} />
         {white && (
-          <VSlider value={slider} disabled={disabled} off={!on && warmth === null} gradient={WHITE} label={`${area.display_name}色溫`}
+          <VSlider value={slider} disabled={disabled} off={!on && warmth === null} gradient={WHITE} label={`${lightName(area)}色溫`}
             text={warmth !== null || kelvinKnown ? `${warmth !== null ? toKelvin(warmth) : color!.kelvin} K` : "色溫"}
             icon={Thermometer} onChange={setWarmth} onCommit={commitWarmth} />
         )}
@@ -86,7 +86,7 @@ export function LightPanel({ area, lighting }: Props) {
         </div>
       )}
       <div className="mt-3 flex min-h-[20px] items-center"><Notice>{notice}</Notice></div>
-      <div className="mt-3"><PowerButton on={on} disabled={disabled} label={`${area.display_name}開關`} onClick={toggle} /></div>
+      <div className="mt-3"><PowerButton on={on} disabled={disabled} label={`${lightName(area)}開關`} onClick={toggle} /></div>
     </>
   );
 }
@@ -131,7 +131,7 @@ export function LightSettings({ area, lighting, rooms, member }: Props & { rooms
       {color && color.color_count > 0 && (
         <Group title="彩色">
           <div className="py-4">
-            <LightColorControl name={area.display_name} value={color} total={area.light_count ?? 0}
+            <LightColorControl name={lightName(area)} value={color} total={area.light_count ?? 0}
               disabled={disabled} onSend={async (body) => { await lighting.setState(area, body); }} />
           </div>
         </Group>

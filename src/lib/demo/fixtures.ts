@@ -167,7 +167,8 @@ export function createDemoState(scenario: Scenario = "normal", now = Date.now())
       household_id: 1, consumed_at: iso(26 * 3600_000) }],
     areas: empty ? [] : ["客廳", "臥室", "書桌"].map((name, i) => ({
       id: ["demo-living", "demo-bedroom", "demo-desk"][i], area_id: i + 1, room: ["客廳", "臥室", "客廳"][i], resource_type: "grouped_light", hue_resource_id: `demo-room-${i}`,
-      hue_resource_type: "room", hue_name: name, kind: "房間", display_name: name, reminders: true, is_default: i === 0,
+      hue_resource_type: "room", hue_name: name, kind: "房間", display_name: i === 2 ? "" : name, // never renamed, as most real ones
+      reminders: true, is_default: i === 0,
       on: i === 0, brightness: i === 0 ? 65 : 30, light_count: 3,
       color_control: { color_count: i === 1 ? 0 : 3, temperature_count: 3, min_kelvin: 2000, max_kelvin: 6500,
         mode: "temperature" as const, hs: null, kelvin: 3000 },
