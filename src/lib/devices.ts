@@ -1,20 +1,19 @@
 // The devices page's data, shaped for the cards and charts. HomeButler sends one page (DevicesPage)
 // and the history separately (History); this turns them into one list of devices and the chart series.
 
-import type { Ac, Computer, Dehumidifier, DevicesPage, History, Ir, SensorNow } from "./api";
+import type { Ac, Computer, Dehumidifier, DevicesPage, History, Ir } from "./api";
 import type { SensorHistoryRaw } from "./sensor";
 import type { AcSegment } from "./ac";
 import type { DehumOnSegment } from "./dehumidifier";
 import type { ComputerHistoryRaw, ComputerPC } from "./computer";
-import type { HaAutomationLog, HaSnapshot } from "./home-assistant";
+import type { HaAutomationLog } from "./home-assistant";
 
-export type DeviceKind = "ac" | "ir" | "dehumidifier" | "sensor";
+export type DeviceKind = "ac" | "ir" | "dehumidifier";
 
 export type UiDevice =
   | { kind: "ac"; name: string; location: string; ac: Ac }
   | { kind: "ir"; name: string; location: string; ir: Ir }
-  | { kind: "dehumidifier"; name: string; location: string; dehumidifier: Dehumidifier }
-  | { kind: "sensor"; name: string; location: string; sensor: SensorNow };
+  | { kind: "dehumidifier"; name: string; location: string; dehumidifier: Dehumidifier };
 
 /** Devices without a room are listed under this, after every room. */
 export const NO_ROOM = "其他";
@@ -32,7 +31,6 @@ export function devicesOf(page: DevicesPage | null): UiDevice[] {
     ...page.acs.map((ac) => ({ kind: "ac" as const, name: ac.name, location: ac.location, ac })),
     ...(page.dehumidifiers ?? []).map((d) => ({ kind: "dehumidifier" as const, name: d.name, location: d.location, dehumidifier: d })),
     ...page.irs.map((ir) => ({ kind: "ir" as const, name: ir.name, location: ir.location, ir })),
-    ...page.sensors.map((sensor) => ({ kind: "sensor" as const, name: sensor.name, location: sensor.location, sensor })),
   ]);
 }
 
@@ -50,6 +48,10 @@ const seconds = (iso: string) => Date.parse(iso) / 1000;
 
 export function sensorHistory(history: History | null, name: string): SensorHistoryRaw[] {
   return (history?.sensors[name] ?? []).map((p) => ({ t: seconds(p.t), temp: p.temperature, humidity: p.humidity, co2: p.co2 }));
+}
+
+export function areaHistory(history: History | null, area: string): SensorHistoryRaw[] {
+  return (history?.areas[area] ?? []).map((p) => ({ t: seconds(p.t), temp: p.temperature, humidity: p.humidity, co2: p.co2 }));
 }
 
 /** On-periods of every AC in this location, for a sensor chart's background. */
@@ -104,14 +106,6 @@ export function computerOf(computer: Computer, history: History | null): Compute
     current: computer.current as unknown as ComputerPC["current"], history: points,
     last_heartbeat_at: computer.last_heartbeat_at ? seconds(computer.last_heartbeat_at) : 0, online: computer.online,
   };
-}
-
-export function presenceOf(page: DevicesPage | null): HaSnapshot | null {
-  if (!page || !page.presence) return null;
-  const ha = page.home_assistant;
-  return { configured: true, connected: ha.connected, online: ha.online, received_at: ha.received_at, age_seconds: ha.age_seconds,
-    stale_after_seconds: ha.stale_after_seconds, observations: page.presence as unknown as HaSnapshot["observations"],
-    zone_editor: page.zone_editor };
 }
 
 /** null while the page is not read yet, or when the rules belong to another household. */

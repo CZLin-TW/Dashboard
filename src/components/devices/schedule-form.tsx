@@ -62,7 +62,7 @@ export function ScheduleForm({ title, open, initial, device, options, onSubmit, 
   const temperatures = Array.from({ length: max - min + 1 }, (_, i) => ({ value: String(min + i), label: `${min + i}°C` }));
   const chosen = params();
   async function save() {
-    if (device.kind === "sensor" || !chosen || !date || !time || inFlight.current) return;
+    if (!chosen || !date || !time || inFlight.current) return;
     inFlight.current = true;
     setSaving(true);
     setError(null);

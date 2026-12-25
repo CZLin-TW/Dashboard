@@ -1,26 +1,12 @@
-import { AppWindow, Clapperboard, Cpu, House, ImageIcon, Sun, Thermometer, UserRound } from "lucide-react";
+import { AppWindow, Clapperboard, Cpu, House, ImageIcon } from "lucide-react";
 import type { TileInfo } from "@/components/ui/tile";
 import { memoryPressureDisplay, relativeFromHeartbeat, validSocTemperature, watchdogSummary, watchdogViews, type ComputerPC } from "@/lib/computer";
-import { automationTimeLabel, automationView, observationText, type HaAutomationLog, type HaObservation } from "@/lib/home-assistant";
+import { automationTimeLabel, automationView, type HaAutomationLog } from "@/lib/home-assistant";
 import { THEATER_TV_STATE_LABELS, type TheaterSummary } from "@/lib/theater";
 import { BATTERY_LOW, frameTimeLabel } from "@/lib/eink-frame";
-import type { EinkFrame, SensorNow } from "@/lib/api";
+import type { EinkFrame } from "@/lib/api";
 
 // 只看不控制的方塊：有狀況時方塊的第三行寫紅字，不能等點開才知道。
-
-export function sensorTile(s: SensorNow): TileInfo {
-  const base = { icon: Thermometer, hue: "orange" as const, title: s.name };
-  if (!s.available) return { ...base, on: false, text: "沒有讀數" };
-  return { ...base, on: true, value: s.temperature !== undefined ? `${s.temperature.toFixed(1)}°` : undefined,
-    text: s.humidity !== undefined ? `${Math.round(s.humidity)}%` : undefined, note: s.co2 !== undefined ? `CO₂ ${s.co2} ppm` : undefined };
-}
-
-export function observationTile(item: HaObservation, fresh: boolean): TileInfo {
-  const known = fresh && item.available && item.value !== null;
-  const presence = item.kind === "occupancy";
-  return { icon: presence ? UserRound : Sun, hue: presence ? "green" : "yellow", on: known && (!presence || item.value === true),
-    title: item.name, text: observationText(item, fresh), note: item.area && item.area !== item.name ? item.area : undefined };
-}
 
 export function automationTile(data: HaAutomationLog | null, failed: boolean): TileInfo {
   const base = { icon: House, hue: "green" as const, title: "家庭自動化" };

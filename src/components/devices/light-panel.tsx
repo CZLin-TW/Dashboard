@@ -5,7 +5,7 @@ import { Lamp, Lightbulb, Sun, Thermometer } from "lucide-react";
 import { LightColorControl } from "@/components/light-color-control";
 import { Notice, PowerButton } from "@/components/devices/control";
 import { PanelTitle, VSlider } from "@/components/ui/panel";
-import { Group, Row, SelectRow } from "@/components/ui/sheet";
+import { Group, Row } from "@/components/ui/sheet";
 import type { TileInfo } from "@/components/ui/tile";
 import type { Lighting } from "@/hooks/use-lighting";
 import { autoScene, lightName, sceneLabel, splitScenes, type LightingArea } from "@/lib/lighting";
@@ -92,14 +92,13 @@ export function LightPanel({ area, lighting }: Props) {
   );
 }
 
-/** 名稱與房間只改 Dashboard 的顯示，不動 HA；只有成員能改。 */
-export function LightSettings({ area, lighting, rooms, member }: Props & { rooms: string[]; member: boolean }) {
+/** 名稱只改 Dashboard 的顯示，不動 HA；只有成員能改。燈在哪個房間由 HA 的區域決定，這裡不能改。 */
+export function LightSettings({ area, lighting, member }: Props & { member: boolean }) {
   const [name, setName] = useState(area.custom_name || area.display_name);
   const disabled = !known(area, lighting) || lighting.busy !== null;
   const { others } = splitScenes(area);
   const color = area.color_control;
   const effects = area.effects ?? [];
-  const choices = area.room && !rooms.includes(area.room) ? [...rooms, area.room] : rooms;
 
   function saveName() {
     const next = name.trim();
@@ -118,8 +117,6 @@ export function LightSettings({ area, lighting, rooms, member }: Props & { rooms
               onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) e.currentTarget.blur(); }}
               className="min-w-0 flex-1 bg-transparent text-right text-[15px] text-cool" />
           </Row>
-          <SelectRow label="所屬房間" value={area.room} disabled={lighting.busy !== null} onChange={(room) => lighting.describe(area, { room })}
-            options={[{ value: "", label: "不屬於任何房間" }, ...choices.map((room) => ({ value: room, label: room }))]} />
         </Group>
       )}
       {others.length > 0 && (

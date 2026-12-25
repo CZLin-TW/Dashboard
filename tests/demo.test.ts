@@ -9,8 +9,8 @@ import { createSimulator, demoFetch } from "../src/lib/demo/simulator";
 import { proxy } from "../src/proxy";
 import { hb } from "../src/lib/hb";
 import { findRule } from "../src/lib/hb-rules";
-import { haIsFresh, observationText } from "../src/lib/home-assistant";
-import { byRoom, devicesOf, presenceOf, roomGroups, sensorHistory, acSegments } from "../src/lib/devices";
+import { haIsFresh } from "../src/lib/home-assistant";
+import { areaHistory, byRoom, devicesOf, roomGroups, sensorHistory, acSegments } from "../src/lib/devices";
 import { frameTimeLabel, oldWakeUp, timesReady } from "../src/lib/eink-frame";
 import { frameTile } from "../src/components/devices/info-tiles";
 import type { DevicesPage, FoodPage, History, TodoPage } from "../src/lib/api";
@@ -35,19 +35,19 @@ test("the devices page is one read with everything the cards need", async () => 
   const data = await page();
   const devices = devicesOf(data);
   assert.deepEqual(data.rooms, ["客廳", "書房", "臥室"]);
-  assert.deepEqual(devices.map(d => d.kind), ["ac", "dehumidifier", "ir", "sensor", "ac", "dehumidifier", "sensor"]);
+  assert.deepEqual(devices.map(d => d.kind), ["ac", "dehumidifier", "ir", "ac", "dehumidifier"]);
   assert.ok(data.schedules.some(s => s.source === "auto_off") && data.schedules.some(s => s.status === "unknown"));
   assert.ok(data.auto_off.length > 0 && data.options.ac.modes.some(m => m.value === "cool"));
   const history = (await (await createSimulator().handle(request("/api/hb/history"))).json()) as History;
   assert.ok(sensorHistory(history, "客廳感測器").length > 200);
   assert.ok(acSegments(history, data, "客廳").length > 0);
-  const presence = presenceOf(data)!;
-  assert.equal(haIsFresh(presence, 1000, 1001, false), true);
-  assert.equal(observationText(presence.observations[0], true), "有人");
-  assert.equal(observationText(presence.observations[1], true), "無人");
+  assert.ok(areaHistory(history, "客廳").length > 200);
+  assert.deepEqual(data.areas.map(a => [a.name, a.occupied, a.co2 !== null]), [["客廳", true, true], ["臥室", null, false]]);
+  assert.equal(haIsFresh(data.home_assistant, 1000, 1001, false), true);
   const offline = await page(createSimulator(createDemoState("offline")));
   assert.ok(offline.acs.every(a => !a.available && a.power === null));
-  assert.ok(presenceOf(offline)!.observations.every(o => o.value === null));
+  assert.ok(offline.areas.every(a => a.occupied === null));
+  assert.equal(haIsFresh(offline.home_assistant, 1000, 1001, false), false);
 });
 
 test("the room order is saved for everyone and groups follow it", async () => {

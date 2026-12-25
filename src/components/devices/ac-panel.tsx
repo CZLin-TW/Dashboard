@@ -75,7 +75,7 @@ export function AcPanel({ ac, page, onChanged }: { ac: Ac; page: DevicesPage; on
     }
   }
 
-  const room = page.sensors.find((s) => s.location === ac.location && s.available && s.temperature !== undefined);
+  const roomTemperature = page.areas.find((a) => a.name === ac.location)?.temperature ?? undefined;
   const modeLabel = modes.find((m) => m.value === shown.mode)?.label ?? "";
   const note = scheduleNote(schedulesFor(page, ac.name));
   const notice = !ac.available ? "HA 空調狀態未知，暫時無法控制。連線恢復後會重新顯示目前設定。"
@@ -83,11 +83,11 @@ export function AcPanel({ ac, page, onChanged }: { ac: Ac; page: DevicesPage; on
 
   return (
     <>
-      <PanelTitle title={ac.name} sub={room ? `目前 ${room.temperature}°` : undefined} />
+      <PanelTitle title={ac.name} sub={roomTemperature !== undefined ? `目前 ${roomTemperature.toFixed(1)}°` : undefined} />
       <div className="flex w-full flex-1 items-center justify-center">
         <Ring
           min={range.min} max={range.max} value={shown.temperature} color={MODE_COLOR[modeLabel] ?? C.blue}
-          current={room?.temperature} off={off || !ac.available} label={`${ac.name}溫度`}
+          current={roomTemperature} off={off || !ac.available} label={`${ac.name}溫度`}
           center={!ac.available ? "—" : off ? "關閉" : `${shown.temperature}°`}
           sub={off ? undefined : modeLabel}
           onChange={(temperature) => { if (!locked) change({ temperature, ...turnOn }); }}

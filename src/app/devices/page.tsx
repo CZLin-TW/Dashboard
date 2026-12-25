@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import { Droplets, RefreshCw, Thermometer, UserRound, type LucideIcon } from "lucide-react";
+import { Droplets, RefreshCw, Thermometer, UserRound, Wind, type LucideIcon } from "lucide-react";
 import { useAutoRefresh } from "@/hooks/use-auto-refresh";
 import { useCachedFetch } from "@/hooks/use-cached-fetch";
 import { useLighting } from "@/hooks/use-lighting";
@@ -9,14 +9,15 @@ import { useTheater } from "@/hooks/use-theater";
 import { useUser } from "@/hooks/use-user";
 import { PageFrame } from "@/components/layout/page-frame";
 import { PanelHost, PanelTitle, type OpenPanel } from "@/components/ui/panel";
-import { C, Tile, TileFace, type Hue, type Rect, type TileInfo } from "@/components/ui/tile";
+import { DetailSheet } from "@/components/ui/sheet";
+import { C, Tile, type Hue, type Rect, type TileInfo } from "@/components/ui/tile";
 import { AcPanel, acTile } from "@/components/devices/ac-panel";
 import { AutomationCard } from "@/components/devices/automation-card";
 import { Cameras } from "@/components/devices/cameras";
 import { ComputerCard } from "@/components/devices/computer-card";
 import { TINT } from "@/components/devices/control";
 import { DehumidifierPanel, DehumidifierSettings, dehumidifierTile } from "@/components/devices/dehumidifier-panel";
-import { automationTile, computerTile, frameTile, observationTile, sensorTile, theaterTile } from "@/components/devices/info-tiles";
+import { automationTile, computerTile, frameTile, theaterTile } from "@/components/devices/info-tiles";
 import { FramePanel } from "@/components/devices/frame-panel";
 import { IrPanel, irTile } from "@/components/devices/ir-panel";
 import { SensorChart } from "@/components/devices/lazy-charts";
@@ -24,10 +25,9 @@ import { LightPanel, LightSettings, lightTile } from "@/components/devices/light
 import { RoomOrderEditor } from "@/components/devices/room-order-editor";
 import { ScheduleSection } from "@/components/devices/schedule-section";
 import { TheaterSection } from "@/components/devices/theater-section";
-import { HB, type DevicesPage as PageData, type History } from "@/lib/api";
+import { HB, type AreaNow, type DevicesPage as PageData, type History } from "@/lib/api";
 import { validSocTemperature, type ComputerPC } from "@/lib/computer";
-import { NO_ROOM, acSegments, automationsOf, byRoom, computerOf, dehumidifierSegmentsAt, devicesOf, presenceOf, roomGroups, sensorHistory,
-  type UiDevice } from "@/lib/devices";
+import { NO_ROOM, acSegments, areaHistory, automationsOf, computerOf, dehumidifierSegmentsAt, devicesOf, roomGroups, type UiDevice } from "@/lib/devices";
 import { haIsFresh } from "@/lib/home-assistant";
 import { schedulesFor } from "@/lib/schedule";
 import { computeSensorDomains } from "@/lib/sensor";
@@ -49,15 +49,12 @@ export default function DevicesPage() {
 
   const [open, setOpen] = useState<{ id: string; from: Rect } | null>(null);
   const [hidden, setHidden] = useState<string | null>(null);
+  const [areaOpen, setAreaOpen] = useState<string | null>(null);
   const [orderingRooms, setOrderingRooms] = useState(false);
 
   const data = page.data;
-  const sensors = byRoom(data, data?.sensors ?? []);
-  const controllable = devicesOf(data).filter((d) => d.kind !== "sensor");
   const computers = (data?.computers ?? []).map((c) => computerOf(c, history)).sort((a, b) => a.ip.localeCompare(b.ip));
-  const presence = presenceOf(data);
-  const presenceFresh = haIsFresh(presence, page.updatedAt, useNow(member), !!page.error || page.isStale);
-  const observations = member ? presence?.observations ?? [] : [];
+  const fresh = haIsFresh(data?.home_assistant, page.updatedAt, useNow(member), !!page.error || page.isStale);
 
   const deviceItem = (d: UiDevice, current: PageData): Item => {
     const schedule = (
@@ -67,38 +64,22 @@ export default function DevicesPage() {
     const id = `device:${d.name}`;
     if (d.kind === "ac") return { id, info: acTile(d.ac, current), body: <AcPanel ac={d.ac} page={current} onChanged={page.refetch} />, settings: () => schedule };
     if (d.kind === "ir") return { id, info: irTile(d.ir, current), body: <IrPanel ir={d.ir} page={current} />, settings: () => schedule };
-    if (d.kind === "dehumidifier") return { id, info: dehumidifierTile(d.dehumidifier, current),
+    return { id, info: dehumidifierTile(d.dehumidifier, current),
       body: <DehumidifierPanel unit={d.dehumidifier} page={current} onChanged={page.refetch} />,
       settings: () => <><DehumidifierSettings unit={d.dehumidifier} page={current} onChanged={page.refetch} history={history} />{schedule}</> };
-    return { id, info: sensorTile(d.sensor) };
   };
 
   // 燈照它的房間放進同一個房間；沒有房間的（全家）放最上面。
   const lights = lighting.areas.map((area) => ({ room: area.room, item: {
     id: `light:${area.id}`, info: lightTile(area, lighting), body: <LightPanel area={area} lighting={lighting} />,
-    settings: () => <LightSettings area={area} lighting={lighting} rooms={data?.rooms ?? []} member={member} />,
+    settings: () => <LightSettings area={area} lighting={lighting} member={member} />,
   } satisfies Item }));
   const wholeHome = lights.filter((l) => !l.room).map((l) => l.item);
   const grouped = new Map<string, Item[]>();
-  if (data) for (const [room, devices] of roomGroups(controllable)) grouped.set(room, devices.map((d) => deviceItem(d, data)));
+  if (data) for (const [room, devices] of roomGroups(devicesOf(data))) grouped.set(room, devices.map((d) => deviceItem(d, data)));
   for (const { room, item } of lights) if (room) grouped.set(room, [...(grouped.get(room) ?? []), item]);
   const order = [...(data?.rooms ?? []), ...[...grouped.keys()].filter((r) => r !== NO_ROOM && !data?.rooms.includes(r)), NO_ROOM];
   const rooms = [...new Set(order)].filter((room) => grouped.has(room)).map((room) => ({ room, items: grouped.get(room) ?? [] }));
-
-  // 跨所有感測器算共用 Y 範圍，各張圖視覺對齊。
-  const domains = computeSensorDomains(sensors.map((s) => sensorHistory(history, s.name)));
-  const sensorItems = sensors.map((s): Item => {
-    const points = sensorHistory(history, s.name);
-    return { id: `sensor:${s.name}`, info: sensorTile(s), body: (
-      <InfoPanel title={s.name} sub={s.available ? undefined : "目前沒有讀數（Home Assistant 未回報）"}>
-        {points.length > 0 ? (
-          <SensorChart history={points} tempDomain={domains.tempDomain} humDomain={domains.humDomain}
-            co2Domain={points.some((p) => p.co2 != null) ? domains.co2Domain : null}
-            acSegments={acSegments(history, data, s.location)} dehumSegments={dehumidifierSegmentsAt(history, data, s.location)} />
-        ) : <p className="text-[14px] text-mute">等待 24h 資料累積...</p>}
-      </InfoPanel>
-    ) };
-  });
 
   // 劇院掛在哪由 agent_id 決定：對得上某台電腦就在那台的卡片裡，否則自己一塊。讀不到又沒有上次資料時仍要出現，寫明原因。
   const summary = theater.summary;
@@ -140,7 +121,7 @@ export default function DevicesPage() {
     </InfoPanel>
   ) }));
 
-  const items = [...wholeHome, ...rooms.flatMap((r) => r.items), ...sensorItems, ...automationItems, ...computerItems];
+  const items = [...wholeHome, ...rooms.flatMap((r) => r.items), ...automationItems, ...computerItems];
   const opened = open && items.find((i) => i.id === open.id);
   const panel: OpenPanel | null = open && opened?.body ? { id: opened.id, from: open.from, face: opened.info, tint: TINT, body: opened.body, settings: opened.settings } : null;
   const tiles = (list: Item[]) => (
@@ -161,24 +142,17 @@ export default function DevicesPage() {
       {wholeHome.length > 0 && <div className="mb-8">{tiles(wholeHome)}</div>}
 
       {rooms.map(({ room, items: list }) => (
-        <Section key={room} title={room} aside={<RoomNow sensor={sensors.find((s) => s.location === room && s.available)}
-          occupied={presenceFresh ? occupancy(observations, room) : null} />}>
+        <Section key={room} title={room} aside={<AreaStatus area={data?.areas.find((a) => a.name === room)} fresh={fresh} onOpen={() => setAreaOpen(room)} />}>
           {tiles(list)}
         </Section>
       ))}
       {data && rooms.length === 0 && wholeHome.length === 0 && <p className="mb-8 px-1 text-[14px] text-mute">這一戶還沒有設備。</p>}
 
-      {member && observations.length > 0 && (
-        <Section title="空間感測">
-          <Tiles>{observations.map((o) => <Reading key={o.id} info={observationTile(o, presenceFresh)} />)}</Tiles>
-        </Section>
-      )}
-
-      {sensorItems.length > 0 && <Section title="環境感測">{tiles(sensorItems)}</Section>}
       {data && automationItems.length > 0 && <Section title="自動化">{tiles(automationItems)}</Section>}
       {computerItems.length > 0 && <Section title="電腦">{tiles(computerItems)}</Section>}
 
       <PanelHost panel={panel} onClose={() => setOpen(null)} onClosed={() => setHidden(null)} />
+      <AreaSheet room={areaOpen} page={data} history={history} onClose={() => setAreaOpen(null)} />
       <RoomOrderEditor open={orderingRooms} rooms={data?.rooms ?? []} onSaved={page.refetch} onClose={() => setOrderingRooms(false)} />
     </PageFrame>
   );
@@ -195,13 +169,6 @@ function useNow(active: boolean): number {
     return () => { clearInterval(timer); document.removeEventListener("visibilitychange", tick); };
   }, [active]);
   return now;
-}
-
-/** true 有人、false 沒人、null 不知道。 */
-function occupancy(observations: { kind: string; area?: string | null; available: boolean; value: unknown }[], room: string): boolean | null {
-  const here = observations.filter((o) => o.kind === "occupancy" && o.area === room && o.available);
-  if (here.some((o) => o.value === true)) return true;
-  return here.length > 0 && here.every((o) => o.value === false) ? false : null;
 }
 
 /** 跨所有電腦共用的溫度 Y 範圍（取到 5°C，上下各留 5）；沒有溫度資料時 30~90。 */
@@ -226,22 +193,39 @@ function Section({ title, aside, children }: { title: string; aside?: ReactNode;
 
 const Tiles = ({ children }: { children: ReactNode }) => <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">{children}</div>;
 
-/** A reading with nothing behind it: looks like a tile, is not a button. */
-function Reading({ info }: { info: TileInfo }) {
-  return (
-    <div className={`flex min-h-[72px] min-w-0 items-center rounded-[22px] ${info.on ? "bg-white shadow-[0_6px_18px_-10px_rgba(40,45,40,0.35)]" : "bg-[#E7E4DC]"}`}>
-      <TileFace {...info} />
-    </div>
+/** 房間標題右邊的區域狀態，點了看 24 小時曲線；沒有感測器的項目不出現。 */
+function AreaStatus({ area, fresh, onOpen }: { area?: AreaNow; fresh: boolean; onOpen: () => void }) {
+  if (!area) return null;
+  const { temperature, humidity, co2 } = area;
+  const occupied = fresh ? area.occupied ?? null : null;
+  const measured = temperature !== null || humidity !== null || co2 !== null;
+  const pills = (
+    <>
+      {temperature !== null && <Pill icon={Thermometer} hue="orange">{temperature.toFixed(1)}°</Pill>}
+      {humidity !== null && <Pill icon={Droplets} hue="teal">{Math.round(humidity)}%</Pill>}
+      {co2 !== null && <Pill icon={Wind} hue="gray">{Math.round(co2)}<span className="text-[11px] text-mute">ppm</span></Pill>}
+      {occupied !== null && <Pill icon={UserRound} hue={occupied ? "green" : "gray"}>{occupied ? "有人" : "沒人"}</Pill>}
+    </>
   );
+  const layout = "flex shrink-0 items-center gap-3";
+  if (!measured) return <div className={layout}>{pills}</div>;
+  return <button type="button" data-area={area.name} aria-label={`${area.name}的 24 小時曲線`} onClick={onOpen} className={`${layout} -my-2 py-2`}>{pills}</button>;
 }
 
-function RoomNow({ sensor, occupied }: { sensor?: { temperature?: number; humidity?: number }; occupied: boolean | null }) {
+/** 一個區域的 24 小時曲線。各區域共用 Y 範圍，換著看時高低才比得出來。 */
+function AreaSheet({ room, page, history, onClose }: { room: string | null; page: PageData | null; history: History | null; onClose: () => void }) {
+  const domains = computeSensorDomains((page?.areas ?? []).map((a) => areaHistory(history, a.name)));
+  const points = room ? areaHistory(history, room) : [];
   return (
-    <div className="flex shrink-0 items-center gap-3">
-      {sensor?.temperature !== undefined && <Pill icon={Thermometer} hue="orange">{sensor.temperature.toFixed(1)}°</Pill>}
-      {sensor?.humidity !== undefined && <Pill icon={Droplets} hue="teal">{Math.round(sensor.humidity)}%</Pill>}
-      {occupied !== null && <Pill icon={UserRound} hue={occupied ? "green" : "gray"}>{occupied ? "有人" : "沒人"}</Pill>}
-    </div>
+    <DetailSheet open={room !== null} title={room ?? ""} onCancel={onClose}>
+      <div className="rounded-[24px] bg-white p-4">
+        {room && points.length > 0 ? (
+          <SensorChart history={points} tempDomain={domains.tempDomain} humDomain={domains.humDomain}
+            co2Domain={points.some((p) => p.co2 != null) ? domains.co2Domain : null}
+            acSegments={acSegments(history, page, room)} dehumSegments={dehumidifierSegmentsAt(history, page, room)} />
+        ) : <p className="text-[14px] text-mute">還沒有 24 小時的資料</p>}
+      </div>
+    </DetailSheet>
   );
 }
 

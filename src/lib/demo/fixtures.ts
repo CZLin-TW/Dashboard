@@ -1,9 +1,9 @@
 import type { LightColorState } from "../light-color";
-import type { Ac, AutoOff, Computer, Dehumidifier, Food, Ir, Schedule, SensorNow, Todo, TodoTemplate, History,
+import type { Ac, AreaNow, AutoOff, Computer, Dehumidifier, Food, Ir, Schedule, SensorNow, Todo, TodoTemplate, History,
   DevicesPage, EinkFrame } from "../api";
 import type { TheaterSummary } from "../theater";
 import { dewPointOf } from "../dehumidifier";
-import type { HaAutomationLog, HaObservation } from "../home-assistant";
+import type { HaAutomationLog } from "../home-assistant";
 
 export type Scenario = "normal" | "empty" | "offline" | "error";
 export type Row = Record<string, unknown>;
@@ -31,14 +31,11 @@ export function haAutomations(scenario: Scenario, now = Date.now()): DevicesPage
     ] };
 }
 
-function presence(scenario: Scenario, now: number): HaObservation[] {
-  const online = scenario !== "offline";
-  if (scenario === "empty") return [];
-  return [
-    { id: "a".repeat(32), entity_id: "binary_sensor.demo_sofa", name: "沙發區", area: "客廳", kind: "occupancy", value: online ? true : null, available: online, source_updated_at: now / 1000 },
-    { id: "b".repeat(32), entity_id: "binary_sensor.demo_dining", name: "餐桌區", area: "餐廳", kind: "occupancy", value: online ? false : null, available: online, source_updated_at: now / 1000 - 3600 },
-    { id: "c".repeat(32), entity_id: "sensor.demo_light", name: "客廳亮度", area: "客廳", kind: "illuminance", value: online ? 128 : null, available: online, source_updated_at: now / 1000 },
-  ];
+/** Worked out by HA from the sensors in each area; the study has none. */
+function areas(state: DemoState): AreaNow[] {
+  const online = state.scenario !== "offline";
+  return state.sensors.map((s) => ({ name: s.location, temperature: s.temperature ?? null, humidity: s.humidity ?? null, co2: s.co2 ?? null,
+    occupied: online && s.location === "客廳" ? true : null }));
 }
 
 export const AC_OPTIONS: DevicesPage["options"]["ac"] = {
@@ -213,7 +210,7 @@ export function devicesPage(state: DemoState, now = Date.now()): DevicesPage {
     home_assistant: { connected: online, online, received_at: now / 1000 - (online ? 2 : 180), age_seconds: online ? 2 : 180,
       stale_after_seconds: 90, capabilities: online ? ["climate_control", "ir_control", "hue_control", "theater_relay"] : [] },
     acs: here ? state.acs : [], irs: here ? state.irs : [], sensors: here ? state.sensors : [],
-    presence: here ? presence(state.scenario, now) as unknown as Row[] : [],
+    areas: here ? areas(state) : [],
     dehumidifiers: here ? state.dehumidifiers : [], computers: here ? state.computers : [],
     schedules: !here ? [] : state.schedules.filter(s => s.status === "pending" || (["failed", "unknown", "claimed"].includes(s.status))),
     auto_off: here ? state.autoOff : [], automations: here ? haAutomations(state.scenario, now) : null, theater: here,
@@ -225,12 +222,13 @@ export function devicesPage(state: DemoState, now = Date.now()): DevicesPage {
 /** Relative timestamps keep fixtures useful tomorrow; no measurements come from real devices. */
 export function history(state: DemoState, now = Date.now()): History {
   const at = (minutesAgo: number) => new Date(now - minutesAgo * 60_000).toISOString();
-  const out: History = { sensors: {}, acs: {}, computers: {}, dehumidifiers: {} };
+  const out: History = { areas: {}, sensors: {}, acs: {}, computers: {}, dehumidifiers: {} };
   for (const s of state.sensors) {
     out.sensors[s.name] = Array.from({ length: 289 }, (_, i) => ({ t: at((288 - i) * 5),
       temperature: Math.round(((s.temperature ?? 26) + Math.sin(i / 24)) * 10) / 10, humidity: Math.round((s.humidity ?? 55) + Math.sin(i / 18) * 5),
       co2: s.co2 !== undefined ? Math.round(680 + Math.sin(i / 20) * 150) : null, light_level: null }));
   }
+  for (const s of state.sensors) out.areas[s.location] = out.sensors[s.name];
   for (const ac of state.acs) {
     out.acs[ac.name] = Array.from({ length: 289 }, (_, i) => ({ t: at((288 - i) * 5), power: i % 90 < 65 ? "on" as const : "off" as const,
       mode: "冷氣", temperature: 26, fan: "自動" }));

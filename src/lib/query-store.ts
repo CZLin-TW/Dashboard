@@ -1,7 +1,7 @@
 import { appStorage } from "./storage";
 
 // Raise this whenever a page needs a field older saved answers lack, or that page breaks on the first open.
-export const CACHE_SCHEMA = "4";
+export const CACHE_SCHEMA = "5";
 export interface QueryState { data: unknown; hasData: boolean; loading: boolean; error: string | null; updatedAt: number | null; isStale: boolean; }
 const EMPTY: QueryState = { data: undefined, hasData: false, loading: false, error: null, updatedAt: null, isStale: false };
 type Entry = { state: QueryState; listeners: Set<() => void>; generation: number; controller?: AbortController; pending?: Promise<void> };
@@ -27,9 +27,9 @@ export function queryKey(user: string, url: string) { return `cache:${CACHE_SCHE
 function sessionScoped(url: string) { return /^\/api\/hb\/(todos|devices)(?:[/?]|$)/.test(url); }
 function storable(url: string, data: unknown): unknown {
   if (!/^\/api\/hb\/devices(?:\?|$)/.test(url) || !data || typeof data !== "object") return data;
-  const rest = { ...(data as Record<string, unknown>) };
-  delete rest.presence;
-  return rest;
+  const page = data as { areas?: Record<string, unknown>[] };
+  if (!Array.isArray(page.areas)) return data;
+  return { ...page, areas: page.areas.map((area) => { const rest = { ...area }; delete rest.occupied; return rest; }) };
 }
 function entryFor(key: string): Entry {
   let entry = entries.get(key);

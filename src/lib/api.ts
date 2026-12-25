@@ -166,6 +166,16 @@ export interface EinkFrame {
   late: boolean;
 }
 
+/** One area's state, worked out by Home Assistant's groups (null: nothing measures it, or not known now). */
+export interface AreaNow {
+  name: string;
+  temperature: number | null;
+  humidity: number | null;
+  co2: number | null;
+  /** Absent for the remote: who is in which room is for the family. */
+  occupied?: boolean | null;
+}
+
 export interface DevicesPage {
   generated_at: string;
   /** Every room the devices are in, in the household's order (shared by the family, set on the devices page). */
@@ -174,8 +184,9 @@ export interface DevicesPage {
     stale_after_seconds: number; capabilities: string[] };
   acs: Ac[];
   irs: Ir[];
+  areas: AreaNow[];
+  /** Single sensors, for the dehumidifier's choice of one; the page itself shows areas. */
   sensors: SensorNow[];
-  presence?: Record<string, unknown>[];
   dehumidifiers: Dehumidifier[] | null;
   computers: Computer[];
   schedules: Schedule[];
@@ -192,6 +203,8 @@ export interface DevicesPage {
 }
 
 export interface History {
+  /** By area name. */
+  areas: Record<string, { t: string; temperature: number | null; humidity: number | null; co2: number | null }[]>;
   sensors: Record<string, { t: string; temperature: number | null; humidity: number | null; co2: number | null; light_level: number | null }[]>;
   acs: Record<string, { t: string; power: "on" | "off"; mode: string; temperature: number | null; fan: string }[]>;
   computers: Record<string, Record<string, number | string | null>[]>;
