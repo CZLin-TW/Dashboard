@@ -219,10 +219,18 @@ export function devicesPage(state: DemoState, now = Date.now()): DevicesPage {
   };
 }
 
+/** Minutes ago and what the sensor said from then on: a night empty, a sensor away for a while, short trips out. */
+function occupancy(state: DemoState, at: (minutesAgo: number) => string) {
+  const changes: [number, boolean | null][] = [[1440, true], [1290, false], [1282, true], [1130, false], [1118, true], [1060, false], [655, true], [648, false],
+    [610, true], [540, false], [533, true], [505, false], [430, null], [385, false], [300, true], [236, false], [228, true], [150, false], [138, true]];
+  if (state.scenario === "offline") changes.push([20, null]);
+  return changes.map(([minutes, occupied]) => ({ t: at(minutes), occupied }));
+}
+
 /** Relative timestamps keep fixtures useful tomorrow; no measurements come from real devices. */
 export function history(state: DemoState, now = Date.now()): History {
   const at = (minutesAgo: number) => new Date(now - minutesAgo * 60_000).toISOString();
-  const out: History = { areas: {}, sensors: {}, acs: {}, computers: {}, dehumidifiers: {} };
+  const out: History = { areas: {}, occupancy: { 客廳: occupancy(state, at) }, sensors: {}, acs: {}, computers: {}, dehumidifiers: {} };
   for (const s of state.sensors) {
     out.sensors[s.name] = Array.from({ length: 289 }, (_, i) => ({ t: at((288 - i) * 5),
       temperature: Math.round(((s.temperature ?? 26) + Math.sin(i / 24)) * 10) / 10, humidity: Math.round((s.humidity ?? 55) + Math.sin(i / 18) * 5),

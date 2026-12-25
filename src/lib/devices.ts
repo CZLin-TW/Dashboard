@@ -2,7 +2,7 @@
 // and the history separately (History); this turns them into one list of devices and the chart series.
 
 import type { Ac, Computer, Dehumidifier, DevicesPage, History, Ir } from "./api";
-import type { SensorHistoryRaw } from "./sensor";
+import { DAY_MS, type SensorHistoryRaw } from "./sensor";
 import type { AcSegment } from "./ac";
 import type { DehumOnSegment } from "./dehumidifier";
 import type { ComputerHistoryRaw, ComputerPC } from "./computer";
@@ -52,6 +52,25 @@ export function sensorHistory(history: History | null, name: string): SensorHist
 
 export function areaHistory(history: History | null, area: string): SensorHistoryRaw[] {
   return (history?.areas[area] ?? []).map((p) => ({ t: seconds(p.t), temp: p.temperature, humidity: p.humidity, co2: p.co2 }));
+}
+
+export interface OccupancySpan { from: number; to: number; occupied: boolean | null }
+
+/** The 24 hours up to `end` as spans without holes; before the first record nothing is known. */
+export function occupancySpans(history: History | null, area: string, end: number): OccupancySpan[] {
+  const changes = history?.occupancy?.[area] ?? [];
+  if (changes.length === 0) return [];
+  const start = end - DAY_MS;
+  const spans: OccupancySpan[] = [];
+  let current: OccupancySpan = { from: start, to: end, occupied: null };
+  for (const change of changes) {
+    const t = Math.min(Math.max(Date.parse(change.t), start), end);
+    if (change.occupied === current.occupied) continue;
+    if (t > current.from) spans.push({ ...current, to: t });
+    current = { from: t, to: end, occupied: change.occupied };
+  }
+  if (current.to > current.from) spans.push(current);
+  return spans;
 }
 
 /** On-periods of every AC in this location, for a sensor chart's background. */

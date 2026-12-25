@@ -15,6 +15,22 @@ export interface SensorChartPoint {
   co2: number | null;
 }
 
+export const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** 24 小時圖的時間刻度：從最右邊的整點往回，每 6 小時一個。 */
+export function dayTicks(rightmost: number): number[] {
+  const hour = new Date(rightmost);
+  hour.setMinutes(0, 0, 0);
+  const ticks: number[] = [];
+  for (let t = hour.getTime(); t >= rightmost - DAY_MS; t -= DAY_MS / 4) ticks.push(t);
+  return ticks.reverse();
+}
+
+export function hhmm(t: number): string {
+  const d = new Date(t);
+  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+}
+
 // home-butler polling 每 5 分鐘一次。相鄰兩點超過這個就視為 gap、插 null
 // 讓 Recharts 斷線。
 const SENSOR_GAP_THRESHOLD_MS = 600 * 1000;

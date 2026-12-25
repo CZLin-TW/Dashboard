@@ -78,3 +78,26 @@ test("an obsolete unauthorized response cannot erase a newer successful read", a
     assert.deepEqual(querySnapshot(key).data, ["fresh"]);
   } finally { clearQueryCache(); globalThis.fetch = original; }
 });
+
+test("who is in which room, now or earlier, is never written to the device", async () => {
+  const scope = globalThis as Record<string, unknown>;
+  const original = globalThis.fetch, saved = new Map<string, string>();
+  const storage = { getItem: (k: string) => saved.get(k) ?? null, setItem: (k: string, v: string) => { saved.set(k, v); }, removeItem: (k: string) => { saved.delete(k); },
+    key: (i: number) => [...saved.keys()][i] ?? null, get length() { return saved.size; } };
+  Object.assign(scope, { window: {}, document: { documentElement: { dataset: {} } }, localStorage: storage, sessionStorage: storage });
+  try {
+    const read = async (url: string, body: unknown) => {
+      globalThis.fetch = async () => Response.json(body);
+      const key = queryKey("alice", url);
+      await refreshQuery(key, url);
+      assert.deepEqual(querySnapshot(key).data, body);
+      return JSON.parse(saved.get(key) ?? "null").data;
+    };
+    assert.deepEqual(await read("/api/hb/devices", { rooms: ["客廳"], areas: [{ name: "客廳", temperature: 26, occupied: true }] }),
+      { rooms: ["客廳"], areas: [{ name: "客廳", temperature: 26 }] });
+    assert.deepEqual(await read("/api/hb/history", { areas: { 客廳: [] }, occupancy: { 客廳: [{ t: "2026-01-01T00:00:00Z", occupied: true }] } }), { areas: { 客廳: [] } });
+  } finally {
+    clearQueryCache(); globalThis.fetch = original;
+    for (const name of ["window", "document", "localStorage", "sessionStorage"]) delete scope[name];
+  }
+});

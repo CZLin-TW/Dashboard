@@ -205,6 +205,9 @@ export interface DevicesPage {
 export interface History {
   /** By area name. */
   areas: Record<string, { t: string; temperature: number | null; humidity: number | null; co2: number | null }[]>;
+  /** Every change of someone being in the area, opening with the state the 24 hours began in; null while the
+   *  sensor was away. Absent for the remote, like AreaNow.occupied. */
+  occupancy?: Record<string, { t: string; occupied: boolean | null }[]>;
   sensors: Record<string, { t: string; temperature: number | null; humidity: number | null; co2: number | null; light_level: number | null }[]>;
   acs: Record<string, { t: string; power: "on" | "off"; mode: string; temperature: number | null; fan: string }[]>;
   computers: Record<string, Record<string, number | string | null>[]>;

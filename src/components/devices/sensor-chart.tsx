@@ -10,8 +10,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { type SensorChartPoint, toSensorChartHistory } from "@/lib/sensor";
-import type { SensorHistoryRaw } from "@/lib/sensor";
+import { type SensorChartPoint, type SensorHistoryRaw, dayTicks, hhmm, toSensorChartHistory } from "@/lib/sensor";
 import type { AcSegment } from "@/lib/ac";
 import { modeColor } from "@/lib/ac";
 import type { DehumOnSegment } from "@/lib/dehumidifier";
@@ -19,27 +18,6 @@ import type { DehumOnSegment } from "@/lib/dehumidifier";
 // 除濕機 on 區段用的斜紋 pattern id。空調維持實心色塊、除濕機用斜紋，兩者重疊時靠
 // 「實心 vs 斜紋」的材質差異辨識（與顏色無關）。fresh 綠 = 設計系統的除濕機代表色。
 const DEHUM_PATTERN_ID = "dehum-hatch";
-
-const TICK_INTERVAL_MS = 6 * 60 * 60 * 1000;
-const RANGE_MS = 24 * 60 * 60 * 1000;
-
-function computeTicks(rightmost: number): number[] {
-  const RANGE_START = rightmost - RANGE_MS;
-  const startHour = new Date(rightmost);
-  startHour.setMinutes(0, 0, 0);
-  const ticks: number[] = [];
-  for (let t = startHour.getTime(); t >= RANGE_START; t -= TICK_INTERVAL_MS) {
-    ticks.push(t);
-  }
-  return ticks.reverse();
-}
-
-function formatHHMM(t: number): string {
-  const d = new Date(t);
-  const hh = d.getHours().toString().padStart(2, "0");
-  const mm = d.getMinutes().toString().padStart(2, "0");
-  return `${hh}:${mm}`;
-}
 
 interface SubChartProps {
   data: SensorChartPoint[];
@@ -55,7 +33,7 @@ interface SubChartProps {
 
 function SubChart({ data, ticks, yTicks, dataKey, color, unit, domain, acSegments, dehumSegments }: SubChartProps) {
   return (
-    <ResponsiveContainer width="100%" height={120}>
+    <ResponsiveContainer width="100%" height={240}>
       <LineChart data={data} margin={{ top: 6, right: 8, left: 0, bottom: 0 }}>
         <defs>
           {/* 除濕機 on 區段的斜紋（45°）。底色全透明，只有線條；線條明顯但仍讓溫濕度折線可讀。 */}
@@ -94,7 +72,7 @@ function SubChart({ data, ticks, yTicks, dataKey, color, unit, domain, acSegment
           type="number"
           domain={["dataMin", "dataMax"]}
           ticks={ticks}
-          tickFormatter={formatHHMM}
+          tickFormatter={hhmm}
           tick={{ fontSize: 10, fill: "var(--color-mute)" }}
           stroke="var(--color-line)"
         />
@@ -113,8 +91,9 @@ function SubChart({ data, ticks, yTicks, dataKey, color, unit, domain, acSegment
             borderRadius: 10,
             fontSize: 12,
           }}
-          labelFormatter={(t) => formatHHMM(Number(t))}
-          formatter={(v) => `${v}${unit}`}
+          labelFormatter={(t) => hhmm(Number(t))}
+          formatter={(v) => [`${v}${unit}`, null]}
+          separator=""
         />
         <Line
           type="monotone"
@@ -141,33 +120,32 @@ function makeYTicks(domain: [number, number], step: number): number[] {
   return ticks;
 }
 
+export type Metric = "temperature" | "humidity" | "co2";
+
+const METRICS = {
+  temperature: { dataKey: "temp", unit: "°C", color: "var(--color-chart-temperature)", step: ([lo, hi]: [number, number]) => (hi - lo <= 8 ? 1 : 2) },
+  humidity: { dataKey: "humidity", unit: "%", color: "var(--color-chart-humidity)", step: () => 5 },
+  co2: { dataKey: "co2", unit: " ppm", color: "var(--color-chart-co2)", step: () => 200 },
+} as const;
+
 interface Props {
+  metric: Metric;
   history: SensorHistoryRaw[];
-  tempDomain: [number, number];
-  humDomain: [number, number];
-  /** Meter Pro CO2 才有；其他感測器傳 null，第三個 panel 不渲染。 */
-  co2Domain?: [number, number] | null;
-  /** 該感測器所屬 location 的 AC on 區段，畫在 chart 背景（實心色塊）。空 array 不畫。 */
+  domain: [number, number];
+  /** 這個區域的空調開著的時段，畫在背景（實心色塊）。空 array 不畫。 */
   acSegments?: AcSegment[];
-  /** 該感測器所屬 location 的除濕機 on 區段，畫在 chart 背景（斜紋）。空 array 不畫。 */
+  /** 這個區域的除濕機開著的時段，畫在背景（斜紋）。空 array 不畫。 */
   dehumSegments?: DehumOnSegment[];
 }
 
-/** Stacked 折線圖（溫度 warm / 濕度 cool /（可選）CO2 amber），背景可疊 AC on 區段色塊。
- *  /devices 感測器卡固定顯示；首頁 IndoorSensorCard 包進 expandable 區塊裡。
- *  CO2 panel 僅當 history 有 co2 值（透過 co2Domain 非 null 判斷）時才渲染。 */
-export function SensorChart({ history, tempDomain, humDomain, co2Domain, acSegments, dehumSegments }: Props) {
+/** 一個區域一種數值的 24 小時折線圖，背景可疊空調與除濕機開著的時段。 */
+export function SensorChart({ metric, history, domain, acSegments, dehumSegments }: Props) {
+  const { dataKey, unit, color, step } = METRICS[metric];
   const data = toSensorChartHistory(history);
   if (data.length === 0) {
     return <p className="px-1 text-xs text-mute">等待資料累積...</p>;
   }
 
-  const rightmost = data[data.length - 1].t;
-  const ticks = computeTicks(rightmost);
-  const tempStep = (tempDomain[1] - tempDomain[0]) <= 8 ? 1 : 2;
-  const tempYTicks = makeYTicks(tempDomain, tempStep);
-  const humYTicks = makeYTicks(humDomain, 5);
-  const co2YTicks = co2Domain ? makeYTicks(co2Domain, 200) : [];
   const hasAc = (acSegments?.length ?? 0) > 0;
   const hasDehum = (dehumSegments?.length ?? 0) > 0;
 
@@ -197,56 +175,8 @@ export function SensorChart({ history, tempDomain, humDomain, co2Domain, acSegme
           )}
         </div>
       )}
-      <div>
-        <h3 className="px-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-mute">
-          溫度 <span className="font-normal normal-case tracking-normal">(°C)</span>
-        </h3>
-        <SubChart
-          data={data}
-          ticks={ticks}
-          yTicks={tempYTicks}
-          dataKey="temp"
-          color="var(--color-chart-temperature)"
-          unit="°C"
-          domain={tempDomain}
-          acSegments={acSegments}
-          dehumSegments={dehumSegments}
-        />
-      </div>
-      <div>
-        <h3 className="px-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-mute">
-          濕度 <span className="font-normal normal-case tracking-normal">(%)</span>
-        </h3>
-        <SubChart
-          data={data}
-          ticks={ticks}
-          yTicks={humYTicks}
-          dataKey="humidity"
-          color="var(--color-chart-humidity)"
-          unit="%"
-          domain={humDomain}
-          acSegments={acSegments}
-          dehumSegments={dehumSegments}
-        />
-      </div>
-      {co2Domain && (
-        <div>
-          <h3 className="px-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-mute">
-            CO<sub>2</sub> <span className="font-normal normal-case tracking-normal">(ppm)</span>
-          </h3>
-          <SubChart
-            data={data}
-            ticks={ticks}
-            yTicks={co2YTicks}
-            dataKey="co2"
-            color="var(--color-chart-co2)"
-            unit=" ppm"
-            domain={co2Domain}
-            acSegments={acSegments}
-            dehumSegments={dehumSegments}
-          />
-        </div>
-      )}
+      <SubChart data={data} ticks={dayTicks(data[data.length - 1].t)} yTicks={makeYTicks(domain, step(domain))} dataKey={dataKey}
+        color={color} unit={unit} domain={domain} acSegments={acSegments} dehumSegments={dehumSegments} />
     </div>
   );
 }

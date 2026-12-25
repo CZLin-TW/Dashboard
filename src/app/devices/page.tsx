@@ -21,13 +21,14 @@ import { automationTile, computerTile, frameTile, theaterTile } from "@/componen
 import { FramePanel } from "@/components/devices/frame-panel";
 import { IrPanel, irTile } from "@/components/devices/ir-panel";
 import { SensorChart } from "@/components/devices/lazy-charts";
+import { OccupancyBand } from "@/components/devices/occupancy-band";
 import { LightPanel, LightSettings, lightTile } from "@/components/devices/light-panel";
 import { RoomOrderEditor } from "@/components/devices/room-order-editor";
 import { ScheduleSection } from "@/components/devices/schedule-section";
 import { TheaterSection } from "@/components/devices/theater-section";
 import { HB, type AreaNow, type DevicesPage as PageData, type History } from "@/lib/api";
 import { validSocTemperature, type ComputerPC } from "@/lib/computer";
-import { NO_ROOM, acSegments, areaHistory, automationsOf, computerOf, dehumidifierSegmentsAt, devicesOf, roomGroups, type UiDevice } from "@/lib/devices";
+import { NO_ROOM, acSegments, areaHistory, automationsOf, computerOf, dehumidifierSegmentsAt, devicesOf, occupancySpans, roomGroups, type UiDevice } from "@/lib/devices";
 import { haIsFresh } from "@/lib/home-assistant";
 import { schedulesFor } from "@/lib/schedule";
 import { computeSensorDomains } from "@/lib/sensor";
@@ -40,7 +41,7 @@ export default function DevicesPage() {
   // while the page is visible. The charts' history is recorded every 5 minutes and read that often.
   const page = useCachedFetch<PageData | null>(HB("devices"), null);
   useAutoRefresh(page.refetch, 7_000, 0);
-  const { data: history, refetch: refetchHistory } = useCachedFetch<History | null>(HB("history"), null);
+  const { data: history, refetch: refetchHistory, updatedAt: historyAt } = useCachedFetch<History | null>(HB("history"), null);
   useAutoRefresh(refetchHistory, 300_000, 0);
   const theater = useTheater();
   const lighting = useLighting();
@@ -49,7 +50,7 @@ export default function DevicesPage() {
 
   const [open, setOpen] = useState<{ id: string; from: Rect } | null>(null);
   const [hidden, setHidden] = useState<string | null>(null);
-  const [areaOpen, setAreaOpen] = useState<string | null>(null);
+  const [areaOpen, setAreaOpen] = useState<{ room: string; reading: Reading } | null>(null);
   const [orderingRooms, setOrderingRooms] = useState(false);
 
   const data = page.data;
@@ -142,7 +143,7 @@ export default function DevicesPage() {
       {wholeHome.length > 0 && <div className="mb-8">{tiles(wholeHome)}</div>}
 
       {rooms.map(({ room, items: list }) => (
-        <Section key={room} title={room} aside={<AreaStatus area={data?.areas.find((a) => a.name === room)} fresh={fresh} onOpen={() => setAreaOpen(room)} />}>
+        <Section key={room} title={room} aside={<AreaStatus area={data?.areas.find((a) => a.name === room)} fresh={fresh} onOpen={(reading) => setAreaOpen({ room, reading })} />}>
           {tiles(list)}
         </Section>
       ))}
@@ -152,7 +153,7 @@ export default function DevicesPage() {
       {computerItems.length > 0 && <Section title="電腦">{tiles(computerItems)}</Section>}
 
       <PanelHost panel={panel} onClose={() => setOpen(null)} onClosed={() => setHidden(null)} />
-      <AreaSheet room={areaOpen} page={data} history={history} onClose={() => setAreaOpen(null)} />
+      <AreaSheet open={areaOpen} page={data} history={history} historyAt={historyAt} onClose={() => setAreaOpen(null)} />
       <RoomOrderEditor open={orderingRooms} rooms={data?.rooms ?? []} onSaved={page.refetch} onClose={() => setOrderingRooms(false)} />
     </PageFrame>
   );
@@ -182,7 +183,7 @@ function computerTemperatures(computers: ComputerPC[]): [number, number] {
 function Section({ title, aside, children }: { title: string; aside?: ReactNode; children: ReactNode }) {
   return (
     <section className="mb-8" aria-label={title}>
-      <div className="mb-3 flex items-center justify-between gap-3 px-1">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 px-1">
         <h2 className="truncate text-[21px] font-bold">{title}</h2>
         {aside}
       </div>
@@ -193,44 +194,55 @@ function Section({ title, aside, children }: { title: string; aside?: ReactNode;
 
 const Tiles = ({ children }: { children: ReactNode }) => <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">{children}</div>;
 
-/** 房間標題右邊的區域狀態，點了看 24 小時曲線；沒有感測器的項目不出現。 */
-function AreaStatus({ area, fresh, onOpen }: { area?: AreaNow; fresh: boolean; onOpen: () => void }) {
+type Reading = "temperature" | "humidity" | "co2" | "occupied";
+const READINGS: Record<Reading, string> = { temperature: "溫度", humidity: "濕度", co2: "CO₂", occupied: "有沒有人" };
+
+/** 房間標題右邊的區域狀態，每一項各自點開它的 24 小時；沒有感測器的項目不出現。 */
+function AreaStatus({ area, fresh, onOpen }: { area?: AreaNow; fresh: boolean; onOpen: (reading: Reading) => void }) {
   if (!area) return null;
   const { temperature, humidity, co2 } = area;
   const occupied = fresh ? area.occupied ?? null : null;
-  const measured = temperature !== null || humidity !== null || co2 !== null;
-  const pills = (
-    <>
-      {temperature !== null && <Pill icon={Thermometer} hue="orange">{temperature.toFixed(1)}°</Pill>}
-      {humidity !== null && <Pill icon={Droplets} hue="teal">{Math.round(humidity)}%</Pill>}
-      {co2 !== null && <Pill icon={Wind} hue="gray">{Math.round(co2)}<span className="text-[11px] text-mute">ppm</span></Pill>}
-      {occupied !== null && <Pill icon={UserRound} hue={occupied ? "green" : "gray"}>{occupied ? "有人" : "沒人"}</Pill>}
-    </>
+  const pill = (reading: Reading, Icon: LucideIcon, hue: Hue, value: ReactNode) => (
+    <button type="button" data-reading={`${area.name}:${reading}`} aria-label={`${area.name}${READINGS[reading]}的 24 小時`} onClick={() => onOpen(reading)}
+      className="num flex min-h-11 items-center gap-1 px-1.5 text-[14px] font-medium text-soft">
+      <Icon className="h-4 w-4" style={{ color: C[hue] }} strokeWidth={2.2} />{value}
+    </button>
   );
-  const layout = "flex shrink-0 items-center gap-3";
-  if (!measured) return <div className={layout}>{pills}</div>;
-  return <button type="button" data-area={area.name} aria-label={`${area.name}的 24 小時曲線`} onClick={onOpen} className={`${layout} -my-2 py-2`}>{pills}</button>;
+  return (
+    <div className="-my-2 -mr-1.5 flex shrink-0 items-center">
+      {temperature !== null && pill("temperature", Thermometer, "orange", `${temperature.toFixed(1)}°`)}
+      {humidity !== null && pill("humidity", Droplets, "teal", `${Math.round(humidity)}%`)}
+      {co2 !== null && pill("co2", Wind, "gray", <>{Math.round(co2)}<span className="text-[11px] text-mute">ppm</span></>)}
+      {occupied !== null && pill("occupied", UserRound, occupied ? "green" : "gray", occupied ? "有人" : "沒人")}
+    </div>
+  );
 }
 
-/** 一個區域的 24 小時曲線。各區域共用 Y 範圍，換著看時高低才比得出來。 */
-function AreaSheet({ room, page, history, onClose }: { room: string | null; page: PageData | null; history: History | null; onClose: () => void }) {
-  const domains = computeSensorDomains((page?.areas ?? []).map((a) => areaHistory(history, a.name)));
-  const points = room ? areaHistory(history, room) : [];
+/** 一個區域一項狀態的 24 小時。各區域共用 Y 範圍，換著看時高低才比得出來。 */
+function AreaSheet({ open, page, history, historyAt, onClose }: {
+  open: { room: string; reading: Reading } | null; page: PageData | null; history: History | null; historyAt: number | null; onClose: () => void;
+}) {
   return (
-    <DetailSheet open={room !== null} title={room ?? ""} onCancel={onClose}>
+    <DetailSheet open={open !== null} title={open ? `${open.room} ${READINGS[open.reading]}` : ""} onCancel={onClose}>
       <div className="rounded-[24px] bg-white p-4">
-        {room && points.length > 0 ? (
-          <SensorChart history={points} tempDomain={domains.tempDomain} humDomain={domains.humDomain}
-            co2Domain={points.some((p) => p.co2 != null) ? domains.co2Domain : null}
-            acSegments={acSegments(history, page, room)} dehumSegments={dehumidifierSegmentsAt(history, page, room)} />
-        ) : <p className="text-[14px] text-mute">還沒有 24 小時的資料</p>}
+        {open && <AreaChart room={open.room} reading={open.reading} page={page} history={history} historyAt={historyAt} />}
       </div>
     </DetailSheet>
   );
 }
 
-function Pill({ icon: Icon, hue, children }: { icon: LucideIcon; hue: Hue; children: ReactNode }) {
-  return <span className="num flex items-center gap-1 text-[14px] font-medium text-soft"><Icon className="h-4 w-4" style={{ color: C[hue] }} strokeWidth={2.2} />{children}</span>;
+function AreaChart({ room, reading, page, history, historyAt }: { room: string; reading: Reading; page: PageData | null; history: History | null; historyAt: number | null }) {
+  const nothing = <p className="text-[14px] text-mute">還沒有 24 小時的資料</p>;
+  if (reading === "occupied") {
+    const spans = historyAt === null ? [] : occupancySpans(history, room, historyAt);
+    return spans.length > 0 ? <OccupancyBand spans={spans} /> : nothing;
+  }
+  const points = areaHistory(history, room);
+  const { tempDomain, humDomain, co2Domain } = computeSensorDomains((page?.areas ?? []).map((a) => areaHistory(history, a.name)));
+  const domain = { temperature: tempDomain, humidity: humDomain, co2: co2Domain }[reading];
+  if (points.length === 0 || !domain) return nothing;
+  return <SensorChart metric={reading} history={points} domain={domain}
+    acSegments={acSegments(history, page, room)} dehumSegments={dehumidifierSegmentsAt(history, page, room)} />;
 }
 
 /** 只看的內容：深色面板裡一張可捲的淺色卡。 */

@@ -10,7 +10,7 @@ import { proxy } from "../src/proxy";
 import { hb } from "../src/lib/hb";
 import { findRule } from "../src/lib/hb-rules";
 import { haIsFresh } from "../src/lib/home-assistant";
-import { areaHistory, byRoom, devicesOf, roomGroups, sensorHistory, acSegments } from "../src/lib/devices";
+import { areaHistory, byRoom, devicesOf, occupancySpans, roomGroups, sensorHistory, acSegments } from "../src/lib/devices";
 import { frameTimeLabel, oldWakeUp, timesReady } from "../src/lib/eink-frame";
 import { frameTile } from "../src/components/devices/info-tiles";
 import type { DevicesPage, FoodPage, History, TodoPage } from "../src/lib/api";
@@ -42,12 +42,25 @@ test("the devices page is one read with everything the cards need", async () => 
   assert.ok(sensorHistory(history, "客廳感測器").length > 200);
   assert.ok(acSegments(history, data, "客廳").length > 0);
   assert.ok(areaHistory(history, "客廳").length > 200);
+  const kinds = new Set(occupancySpans(history, "客廳", Date.now()).map(s => s.occupied));
+  assert.deepEqual([kinds.has(true), kinds.has(false), kinds.has(null)], [true, true, true]);
   assert.deepEqual(data.areas.map(a => [a.name, a.occupied, a.co2 !== null]), [["客廳", true, true], ["臥室", null, false]]);
   assert.equal(haIsFresh(data.home_assistant, 1000, 1001, false), true);
   const offline = await page(createSimulator(createDemoState("offline")));
   assert.ok(offline.acs.every(a => !a.available && a.power === null));
   assert.ok(offline.areas.every(a => a.occupied === null));
   assert.equal(haIsFresh(offline.home_assistant, 1000, 1001, false), false);
+});
+
+test("occupancy spans cover the whole day without holes; unrecorded time stays unknown", () => {
+  const end = Date.parse("2026-01-02T00:00:00Z"), hour = 3600_000;
+  const of = (list: [number, boolean | null][]) => occupancySpans({ occupancy: { 客廳: list.map(([h, occupied]) => ({ t: new Date(end - h * hour).toISOString(), occupied })) } } as unknown as History, "客廳", end)
+    .map(s => [(end - s.from) / hour, (end - s.to) / hour, s.occupied]);
+  assert.deepEqual(of([[30, true], [10, false], [4, null], [3, true]]), [[24, 10, true], [10, 4, false], [4, 3, null], [3, 0, true]]);
+  assert.deepEqual(of([[6, false]]), [[24, 6, null], [6, 0, false]]);
+  assert.deepEqual(of([[30, false], [26, true], [5, true]]), [[24, 0, true]]);
+  assert.deepEqual(of([]), []);
+  assert.deepEqual(occupancySpans(null, "客廳", end), []);
 });
 
 test("the room order is saved for everyone and groups follow it", async () => {

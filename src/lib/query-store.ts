@@ -26,7 +26,9 @@ export function queryKey(user: string, url: string) { return `cache:${CACHE_SCHE
 // A 403 on these means the session no longer reaches them, not a missing permission on one item.
 function sessionScoped(url: string) { return /^\/api\/hb\/(todos|devices)(?:[/?]|$)/.test(url); }
 function storable(url: string, data: unknown): unknown {
-  if (!/^\/api\/hb\/devices(?:\?|$)/.test(url) || !data || typeof data !== "object") return data;
+  if (!data || typeof data !== "object") return data;
+  if (/^\/api\/hb\/history(?:\?|$)/.test(url)) { const rest = { ...data } as Record<string, unknown>; delete rest.occupancy; return rest; }
+  if (!/^\/api\/hb\/devices(?:\?|$)/.test(url)) return data;
   const page = data as { areas?: Record<string, unknown>[] };
   if (!Array.isArray(page.areas)) return data;
   return { ...page, areas: page.areas.map((area) => { const rest = { ...area }; delete rest.occupied; return rest; }) };

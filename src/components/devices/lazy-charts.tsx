@@ -27,10 +27,10 @@ function ChartFallback({ height }: { height: number }) {
   return <div style={{ height }} aria-hidden />;
 }
 
-/** 溫度 + 濕度（+ 可選 CO2）堆疊折線圖。高度取 2 張子圖的常見情況。 */
+/** 一個區域的溫度、濕度或 CO2，一次一張。 */
 export const SensorChart = dynamic(
   () => import("./sensor-chart").then((m) => m.SensorChart),
-  { ssr: false, loading: () => <ChartFallback height={276} /> },
+  { ssr: false, loading: () => <ChartFallback height={260} /> },
 );
 
 /** 除濕機自動模式的 24h 濕度線（只在 auto_mode=ON 時 render）。 */
