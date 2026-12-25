@@ -1,9 +1,10 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useContext, type ReactNode } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Check, ChevronRight, ChevronsUpDown, X } from "lucide-react";
 import { useOverlay } from "@/hooks/use-overlay";
+import { OnPanel, STATUS, StatusBar } from "./status-bar";
 import { C } from "./tile";
 
 export const SPRING = { type: "spring", stiffness: 330, damping: 34, mass: 0.9 } as const;
@@ -69,7 +70,8 @@ export function DetailSheet({ open, title, onCancel, onSave, saveDisabled, child
   saveDisabled?: boolean; children: ReactNode }) {
   const reduce = useReducedMotion();
   useOverlay(open, onCancel);
-  return (
+  const onPanel = useContext(OnPanel);
+  return (<>
     <AnimatePresence>
       {open && (
         <motion.div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/35 sm:items-center" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
@@ -86,5 +88,6 @@ export function DetailSheet({ open, title, onCancel, onSave, saveDisabled, child
         </motion.div>
       )}
     </AnimatePresence>
-  );
+    {open && <StatusBar color={onPanel ? STATUS.sheetOnPanel : STATUS.sheet} />}
+  </>);
 }

@@ -5,6 +5,7 @@ import { AnimatePresence, motion, useIsPresent, useReducedMotion } from "motion/
 import { ChevronRight, ChevronsUpDown, Settings, type LucideIcon } from "lucide-react";
 import { useOverlay } from "@/hooks/use-overlay";
 import { SheetTitle, SPRING } from "./sheet";
+import { OnPanel, STATUS, StatusBar } from "./status-bar";
 import { TileFace, type Rect, type TileInfo } from "./tile";
 
 function useViewport() {
@@ -56,7 +57,9 @@ function Panel({ panel, onClose }: { panel: OpenPanel; onClose: () => void }) {
         exit={{ ...from, backgroundColor: panel.face.on ? "rgba(255,255,255,1)" : "rgba(231,228,220,1)" }}
         transition={{ ...move, backgroundColor: { duration: 0.24 } }}>
         <motion.div className="absolute inset-0" style={{ background: panel.tint }}
-          initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }} />
+          initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }}>
+          {phone && <div className="h-40" style={{ background: `linear-gradient(${STATUS.panel}, transparent)` }} />}
+        </motion.div>
         <motion.div className="absolute left-0 top-0 flex items-center text-left" style={{ width: panel.from.width, height: panel.from.height }}
           initial={{ opacity: 1 }} animate={{ opacity: 0 }} exit={{ opacity: 1 }} transition={{ duration: 0.16 }}>
           <TileFace {...panel.face} />
@@ -78,11 +81,12 @@ function Panel({ panel, onClose }: { panel: OpenPanel; onClose: () => void }) {
           {settings && panel.settings && (
             <SettingsLayer phone={phone} onClose={() => setSettings(false)}>
               <SheetTitle title={panel.face.title} sub={[panel.face.value, panel.face.text].filter(Boolean).join(" ")} onClose={() => setSettings(false)} />
-              {panel.settings(() => setSettings(false))}
+              <OnPanel value>{panel.settings(() => setSettings(false))}</OnPanel>
             </SettingsLayer>
           )}
         </AnimatePresence>
       </motion.div>
+      {present && <StatusBar color={settings ? STATUS.panelSettings : STATUS.panel} />}
     </div>
   );
 }
