@@ -5,7 +5,7 @@ import { FlaskConical, RotateCcw } from "lucide-react";
 import { createDemoState, type DemoState, type Scenario } from "@/lib/demo/fixtures";
 import { createSimulator, demoFetch } from "@/lib/demo/simulator";
 
-const STATE_KEY = "dashboard-demo:v3";
+const STATE_KEY = "dashboard-demo:v4";
 const SCENARIOS: { value: Scenario; label: string }[] = [
   { value: "normal", label: "正常資料" }, { value: "empty", label: "空資料" },
   { value: "offline", label: "設備離線" }, { value: "error", label: "API 失敗" },
@@ -14,11 +14,6 @@ const SCENARIOS: { value: Scenario; label: string }[] = [
 function save(state: DemoState) { sessionStorage.setItem(STATE_KEY, JSON.stringify(state)); }
 function clearCaches() {
   for (const key of Object.keys(sessionStorage)) if (key.startsWith("cache:")) sessionStorage.removeItem(key);
-}
-function seedPins(state: DemoState) {
-  const names = [...state.acs, ...state.dehumidifiers, ...state.irs].map(d => d.name);
-  sessionStorage.setItem("pinned-devices", JSON.stringify(names.slice(0, 4)));
-  sessionStorage.setItem("pinned-sensor", state.sensors[0]?.name ?? "");
 }
 
 export function DemoProvider({ children }: { children: React.ReactNode }) {
@@ -34,12 +29,12 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
       if (saved) {
         try {
           const parsed = JSON.parse(saved) as DemoState;
-          if (parsed.schema === 3 && Array.isArray(parsed.acs) && SCENARIOS.some(s => s.value === parsed.scenario)) state = parsed;
+          if (parsed.schema === 4 && Array.isArray(parsed.acs) && SCENARIOS.some(s => s.value === parsed.scenario)) state = parsed;
         } catch { /* corrupted demo data: restore synthetic defaults */ }
       }
       // Page caches survive a reload in the same demo tab, as on the live site (each page shows its last
       // copy at once); a new demo state starts without them.
-      if (!saved) { seedPins(state); clearCaches(); }
+      if (!saved) clearCaches();
       save(state);
       window.fetch = demoFetch(createSimulator(state, save), window.location.origin, original);
       // eslint-disable-next-line react-hooks/set-state-in-effect -- gate children until browser-only mock installation completes
@@ -53,7 +48,7 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
 
   function reset(next: Scenario) {
     const state = createDemoState(next);
-    save(state); seedPins(state); clearCaches();
+    save(state); clearCaches();
     window.location.reload();
   }
 

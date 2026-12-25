@@ -1,5 +1,5 @@
-import { createDemoState, dateAt, devicesPage, history, weather, DEMO_MEMBER, type DemoState, type Row } from "./fixtures";
-import type { Schedule } from "../api";
+import { createDemoState, dateAt, devicesPage, history, DEMO_MEMBER, HOUSEHOLDS, type DemoState, type Row } from "./fixtures";
+import type { RecurrenceRule, Schedule } from "../api";
 import { dewTargetHumidity, isNight } from "../dehumidifier";
 
 // Simulates HomeButler's /v2 API as the browser sees it (/api/hb/...). Same answers and refusals as the
@@ -22,10 +22,25 @@ export function createSimulator(initial = createDemoState(), persist: (state: De
   const kindOf = (p: string) => p.startsWith("todo") ? "todos" : p.startsWith("food") ? "food" : p.startsWith("schedules") ? "schedules"
     : p.startsWith("lighting") ? "lighting" : p.startsWith("devices") || p.startsWith("rooms") ? "devices" : null;
 
+  /** A repeating rule; `from` holds the time, visibility and light settings (a to-do, or the form itself). */
+  function addRule(title: string, rule: Row, from: object): number {
+    const f = from as Row;
+    const made = { id: nextId(), title, rule: rule.rule as RecurrenceRule, weekdays: (rule.weekdays as number[]) ?? [],
+      month_day: (rule.month_day as number) ?? null, interval_days: (rule.interval_days as number) ?? null, due_time: f.due_time ? str(f.due_time) : null,
+      end_time: f.due_time && f.end_time ? str(f.end_time) : null, assignee: DEMO_MEMBER,
+      visibility: f.visibility === "public" ? "public" as const : "private" as const, light_reminder: f.light_reminder === true,
+      light_area_ids: (f.light_area_ids as number[]) ?? [], start_date: str(rule.start_date ?? f.due_date, dateAt(0)),
+      end_date: rule.end_date ? str(rule.end_date) : null, summary: "", active: true };
+    made.summary = ruleSummary(made);
+    state.templates.push(made);
+    return made.id;
+  }
+
   async function dispatch(request: Request): Promise<Response> {
     const url = new URL(request.url);
     const path = decodeURIComponent(url.pathname);
     const method = request.method;
+    if (path.startsWith(DEMO_CAMERAS) && method === "POST") return demoCamera(path, new URLSearchParams(await request.text()), state);
     let b: Row = {};
     if (method !== "GET" && method !== "HEAD") {
       const text = await request.text();
@@ -41,13 +56,21 @@ export function createSimulator(initial = createDemoState(), persist: (state: De
     if (path === "/api/auth/me" && method === "GET") return json({ lineUserId: "demo-local-only", name: DEMO_MEMBER, role: "member" });
     if (path === "/api/auth/logout" && method === "POST") return json({ ok: true });
     if (path.startsWith("/api/auth/")) return error("測試模式使用模擬身分，不提供正式登入", 403);
+    if (path === "/api/household" && method === "PUT") {
+      if (!HOUSEHOLDS.some(h => h.id === b.id)) return error("找不到這一戶", 404);
+      state.household = b.id as number;
+      return json({ current: state.household, households: HOUSEHOLDS });
+    }
+    if (path === "/api/cameras/ticket" && method === "POST") return json({ url: url.origin + DEMO_CAMERAS, ticket: "demo" });
     if (!path.startsWith("/api/hb/")) return error(`測試模式尚未模擬：${method} ${path}`, 501);
     if (state.scenario === "error") return error("模擬 API 失敗：請切回正常情境重試", 503);
     const p = path.slice("/api/hb/".length);
     const offline = state.scenario === "offline";
     const deviceCommand = /^(devices\/(ac|ir)|dehumidifiers\/[^/]+\/control|lighting\/|theater)/.test(p) && method !== "GET";
     if (offline && (deviceCommand || p === "lighting" || p === "theater")) return error("模擬設備離線", 503);
-    const visible = state.todos.filter(t => t.status === "open" && (t.visibility === "public" || t.owner === DEMO_MEMBER));
+    const mine = state.todos.filter(t => t.visibility === "public" || t.owner === DEMO_MEMBER);
+    const visible = mine.filter(t => t.status === "open");
+    const recent = (at?: string) => !!at && Date.now() - Date.parse(at) < 7 * 86400_000;
     const clean = <T extends { owner?: string }>(t: T) => { const { owner, ...rest } = t; void owner; return rest; };
 
     if (method === "GET") {
@@ -55,14 +78,13 @@ export function createSimulator(initial = createDemoState(), persist: (state: De
         case "devices": return json(devicesPage(state));
         case "history": return json(history(state));
         case "revisions": return json(revisions);
-        case "home": return json({ todos: visible.filter(t => t.due_date && t.due_date <= dateAt(5)).slice(0, 5).map(clean),
-          food: state.food.filter(f => f.expires_on && f.expires_on <= dateAt(5)) });
-        case "todos": return json({ todos: visible.map(clean), templates: state.templates.filter(t => t.active).map(({ active, ...t }) => { void active; return t; }),
+        case "households": return json({ current: state.household, households: HOUSEHOLDS });
+        case "todos": return json({ todos: visible.map(clean), done: mine.filter(t => t.status === "done" && recent(t.completed_at)).map(clean), templates: state.templates.filter(t => t.active).map(({ active, ...t }) => { void active; return t; }),
           light_areas: state.areas.filter(a => a.reminders).map(a => ({ id: a.area_id, name: a.display_name || a.hue_name, is_default: a.is_default })),
           members: [DEMO_MEMBER, "其他成員"] });
-        case "food": return json({ food: state.food });
-        case "weather": return json(weather());
-        case "lighting": return json({ areas: state.areas });
+        case "food": return json({ food: state.food.filter(f => f.household_id === state.household),
+          used: state.used.filter(f => f.household_id === state.household && recent(f.consumed_at)) });
+        case "lighting": return json({ areas: state.household === HOUSEHOLDS[0].id ? state.areas : [] });
         case "theater": return json(state.theater);
       }
       if (p.startsWith("history")) return json(history(state));
@@ -199,19 +221,31 @@ export function createSimulator(initial = createDemoState(), persist: (state: De
       const end = demoEnd(str(b.due_date), b.due_time ? str(b.due_time) : null, b.end_date ? str(b.end_date) : null,
         b.end_time ? str(b.end_time) : null);
       if (typeof end === "string") return error(end, 409);
-      const t = { id: nextId(), title: str(b.title).trim(), due_date: str(b.due_date), due_time: b.due_time ? str(b.due_time) : null,
+      const t = { id: nextId(), title: str(b.title).trim(), due_date: str(b.due_date), due_time: b.due_time ? str(b.due_time) : null as string | null,
         end_date: end[0], end_time: end[1],
         assignee: DEMO_MEMBER, visibility: b.visibility === "public" ? "public" as const : "private" as const, status: "open" as const,
         source: "local" as const, read_only: false, light_reminder: b.light_reminder === true && !!b.due_time,
-        light_area_ids: b.light_reminder ? (b.light_area_ids as number[]) ?? [] : [], template_id: null, owner: DEMO_MEMBER };
+        light_area_ids: b.light_reminder ? (b.light_area_ids as number[]) ?? [] : [], template_id: null as number | null, owner: DEMO_MEMBER };
       state.todos.push(t);
       return json({ message: `✅ 已新增待辦：${t.title}`, item: clean(t) });
+    }
+    m = p.match(/^todos\/(\d+)\/reopen$/);
+    if (m && method === "POST") {
+      const t = mine.find(x => x.id === Number(m![1]) && x.status === "done");
+      if (!t) return error("❌ 找不到這筆已完成的待辦", 409);
+      t.status = "open"; delete t.completed_at;
+      return json({ message: `✅ 已改回未完成：${t.title}`, item: clean(t) });
     }
     m = p.match(/^todos\/(\d+)(\/complete)?$/);
     if (m) {
       const t = visible.find(x => x.id === Number(m![1]));
       if (!t) return error("❌ 找不到可操作的待辦，請重新查詢待辦清單後指定項目。", 409);
-      if (m[2] && method === "POST") { t.status = "done"; return json({ message: `✅ 已標記「${t.title}」為已完成` }); }
+      if (m[2] && method === "POST") { t.status = "done"; t.completed_at = new Date().toISOString(); return json({ message: `✅ 已標記「${t.title}」為已完成` }); }
+      if (method === "DELETE") {
+        if (t.source === "notion" || t.read_only) return error(`❌ 「${t.title}」是外部行事曆的項目，請到原本的日曆上操作`, 409);
+        state.todos = state.todos.filter(x => x !== t);
+        return json({ message: `✅ 已刪除「${t.title}」` });
+      }
       if (method === "PATCH") {
         if (t.read_only) return error(`❌ 「${t.title}」是外部行事曆的項目，請到原本的日曆上操作`, 409);
         if (b.light_area_ids !== undefined && !areaIds(b.light_area_ids)) return error("請選擇有效的提醒區域", 409);
@@ -229,20 +263,26 @@ export function createSimulator(initial = createDemoState(), persist: (state: De
         if (typeof b.light_reminder === "boolean") t.light_reminder = b.light_reminder && !!t.due_time;
         if (Array.isArray(b.light_area_ids)) t.light_area_ids = b.light_area_ids as number[];
         if (!t.light_reminder) t.light_area_ids = [];
+        if (b.repeat) t.template_id = addRule(t.title, b.repeat as Row, t);
         return json({ message: `✅ 已更新「${t.title}」`, item: clean(t) });
       }
     }
     if (p === "todo-templates" && method === "POST") {
       if (!str(b.title).trim() || !b.rule) return error("事項與週期必填", 409);
-      state.templates.push({ id: nextId(), title: str(b.title), rule: b.rule as never, weekdays: (b.weekdays as number[]) ?? [],
-        month_day: (b.month_day as number) ?? null, interval_days: (b.interval_days as number) ?? null, due_time: b.due_time ? str(b.due_time) : null,
-        end_time: b.due_time && b.end_time ? str(b.end_time) : null,
-        assignee: DEMO_MEMBER, visibility: b.visibility === "public" ? "public" : "private", light_reminder: b.light_reminder === true,
-        light_area_ids: (b.light_area_ids as number[]) ?? [], start_date: str(b.start_date, dateAt(0)), end_date: b.end_date ? str(b.end_date) : null,
-        summary: `${str(b.rule)} ${str(b.due_time)}${b.due_time && b.end_time ? `–${str(b.end_time)}` : ""}（模擬模板，不自動生成）`, active: true });
+      addRule(str(b.title), b, b);
       return json({ message: "✅ 已設定週期提醒" });
     }
     m = p.match(/^todo-templates\/(\d+)$/);
+    if (m && method === "PATCH") {
+      const t = state.templates.find(x => x.id === Number(m![1]) && x.active);
+      if (!t) return error("❌ 找不到啟用中的週期提醒", 409);
+      for (const key of ["title", "rule", "weekdays", "month_day", "interval_days", "due_time", "end_time", "visibility", "light_reminder",
+        "light_area_ids", "start_date", "end_date"] as const) if (b[key] !== undefined) (t as unknown as Row)[key] = b[key];
+      t.summary = ruleSummary(t);
+      const open = state.todos.find(x => x.template_id === t.id && x.status === "open");
+      if (open) Object.assign(open, { title: t.title, due_time: t.due_time, end_time: t.end_time, visibility: t.visibility });
+      return json({ message: `✅ 已更新週期提醒：${t.title}` });
+    }
     if (m && method === "DELETE") {
       const t = state.templates.find(x => x.id === Number(m![1]) && x.active);
       if (!t) return error("❌ 找不到啟用中的週期提醒", 409);
@@ -254,8 +294,21 @@ export function createSimulator(initial = createDemoState(), persist: (state: De
     if (p === "food" && method === "POST") {
       if (!str(b.name).trim()) return error("❌ 請告訴我食品的名稱", 409);
       state.food.push({ id: nextId(), name: str(b.name).trim(), quantity: Number(b.quantity ?? 1), unit: str(b.unit, "個"),
-        expires_on: b.expires_on ? str(b.expires_on) : null, added_on: dateAt(0), added_by: DEMO_MEMBER });
+        expires_on: b.expires_on ? str(b.expires_on) : null, added_on: dateAt(0), added_by: DEMO_MEMBER,
+        household_id: HOUSEHOLDS.some(h => h.id === b.household_id) ? b.household_id as number : state.household });
       return json({ message: "✅ 已新增" });
+    }
+    m = p.match(/^food\/(\d+)\/(restore|remove)$/);
+    if (m && method === "POST") {
+      const id = Number(m[1]);
+      const f = state.used.find(x => x.id === id) ?? (m[2] === "remove" ? state.food.find(x => x.id === id) : undefined);
+      if (!f) return error("❌ 找不到這項食品", 409);
+      state.used = state.used.filter(x => x.id !== id);
+      state.food = state.food.filter(x => x.id !== id);
+      if (m[2] === "remove") return json({ message: `✅ 已刪除 ${f.name}` });
+      const { consumed_at, ...back } = f as typeof state.used[number]; void consumed_at;
+      state.food.push(back);
+      return json({ message: `✅ 已放回 ${f.name}` });
     }
     m = p.match(/^food\/(\d+)$/);
     if (m) {
@@ -263,6 +316,7 @@ export function createSimulator(initial = createDemoState(), persist: (state: De
       if (!f) return error("❌ 找不到這項食品", 409);
       if (method === "DELETE" || (method === "PATCH" && typeof b.quantity === "number" && b.quantity <= 0)) {
         state.food = state.food.filter(x => x !== f);
+        state.used.unshift({ ...f, consumed_at: new Date().toISOString() });
         return json({ message: `✅ 已標記 ${f.name} 為已消耗` });
       }
       if (method === "PATCH") {
@@ -270,6 +324,7 @@ export function createSimulator(initial = createDemoState(), persist: (state: De
         if (typeof b.quantity === "number") f.quantity = b.quantity;
         if (b.unit !== undefined) f.unit = str(b.unit);
         if (b.expires_on !== undefined) f.expires_on = str(b.expires_on);
+        if (HOUSEHOLDS.some(h => h.id === b.household_id)) f.household_id = b.household_id as number;
         return json({ message: `✅ ${f.name} 已更新` });
       }
     }
@@ -280,9 +335,10 @@ export function createSimulator(initial = createDemoState(), persist: (state: De
       const a = state.areas.find(x => x.area_id === Number(m![1]));
       if (!a) return error("找不到這個照明區域", 404);
       if (b.display_name !== undefined) a.display_name = str(b.display_name).trim();
+      if (b.room !== undefined) a.room = str(b.room).trim();
       if (typeof b.reminders === "boolean") a.reminders = b.reminders;
       if (b.is_default === true) state.areas.forEach(x => { x.is_default = x === a; });
-      return json({ area_id: a.area_id, display_name: a.display_name, reminders: a.reminders, is_default: a.is_default });
+      return json({ area_id: a.area_id, display_name: a.display_name, room: a.room, reminders: a.reminders, is_default: a.is_default });
     }
     m = p.match(/^lighting\/scenes\/([^/]+)\/recall$/);
     if (m && method === "POST") {
@@ -335,6 +391,31 @@ export function createSimulator(initial = createDemoState(), persist: (state: De
       return response;
     },
   };
+}
+
+const RULE_NAME: Record<RecurrenceRule, string> = { daily: "每天", weekly: "每週", monthly: "每月", quarterly: "每季", half_yearly: "每半年",
+  yearly: "每年", every_n_days: "每幾天" };
+function ruleSummary(t: { rule: RecurrenceRule; interval_days: number | null; due_time: string | null; end_time: string | null }): string {
+  const name = t.rule === "every_n_days" ? `每 ${t.interval_days ?? 1} 天` : RULE_NAME[t.rule] ?? t.rule;
+  return `${name}${t.due_time ? ` ${t.due_time}${t.end_time ? `–${t.end_time}` : ""}` : ""}`;
+}
+
+const DEMO_CAMERAS = "/api/demo-cameras";
+
+/** The camera gateway as the page sees it, with a drawn room instead of a picture. */
+function demoCamera(path: string, form: URLSearchParams, state: DemoState): Response {
+  if (path === `${DEMO_CAMERAS}/view/enter`) return json({ token: "demo", cameras: [{ id: "one", name: "客廳" }, { id: "two", name: "玄關" }] });
+  if (path !== `${DEMO_CAMERAS}/view/frame`) return error("測試模式尚未模擬", 501);
+  if (state.scenario !== "normal") return error("no fresh picture", 503);
+  const now = new Date(Date.now() + 8 * 3600_000).toISOString().slice(11, 19);
+  const [wall, floor] = form.get("camera") === "two" ? ["#8C9A94", "#6E6250"] : ["#B9B3A4", "#8D7558"];
+  const x = 120 + Math.round((Date.now() / 60) % 700);
+  return new Response(`<svg xmlns="http://www.w3.org/2000/svg" width="1152" height="648" viewBox="0 0 1152 648">
+    <rect width="1152" height="648" fill="${wall}"/><path d="M0 430H1152V648H0Z" fill="${floor}"/>
+    <rect x="160" y="90" width="300" height="190" fill="#DCE9F2"/><path d="M620 330h380v130H620z" fill="#5E6B72"/>
+    <circle cx="${x}" cy="360" r="34" fill="#2F3A40"/><rect x="${x - 40}" y="396" width="80" height="170" rx="36" fill="#2F3A40"/>
+    <text x="40" y="610" font-family="sans-serif" font-size="40" fill="#fff">模擬畫面 ${now}</text></svg>`,
+    { headers: { "Content-Type": "image/svg+xml", "Cache-Control": "no-store" } });
 }
 
 /** Pass non-API framework/assets traffic through; all API traffic is sandboxed. */

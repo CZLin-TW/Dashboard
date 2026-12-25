@@ -1,5 +1,5 @@
 import type { LightColorState } from "../light-color";
-import type { Ac, AutoOff, Computer, Dehumidifier, Food, Ir, Schedule, SensorNow, Todo, TodoTemplate, Weather, History,
+import type { Ac, AutoOff, Computer, Dehumidifier, Food, Ir, Schedule, SensorNow, Todo, TodoTemplate, History,
   DevicesPage } from "../api";
 import type { TheaterSummary } from "../theater";
 import { dewPointOf } from "../dehumidifier";
@@ -48,7 +48,7 @@ export const AC_OPTIONS: DevicesPage["options"]["ac"] = {
 };
 
 export interface DemoArea {
-  id: string; area_id: number; resource_type: string; hue_resource_id: string; hue_resource_type: string;
+  id: string; area_id: number; room: string; resource_type: string; hue_resource_id: string; hue_resource_type: string;
   hue_name: string; kind: string; display_name: string; reminders: boolean; is_default: boolean;
   on: boolean; brightness: number; light_count: number;
   scenes: { id: string; name: string; resource_type: string }[];
@@ -58,11 +58,17 @@ export interface DemoArea {
   last_action?: string;
 }
 
+export const HOUSEHOLDS = [{ id: 1, name: "A 戶" }, { id: 2, name: "B 戶" }];
+export type DemoTodo = Todo & { owner: string; completed_at?: string };
+
 export interface DemoState {
-  schema: 3; scenario: Scenario; createdAt: number; nextId: number;
+  schema: 4; scenario: Scenario; createdAt: number; nextId: number;
   acs: Ac[]; irs: Ir[]; sensors: SensorNow[]; dehumidifiers: Dehumidifier[]; computers: Computer[];
   schedules: Schedule[]; autoOff: AutoOff[];
-  todos: (Todo & { owner: string })[]; templates: (TodoTemplate & { active: boolean })[]; food: Food[];
+  /** The home this tab is looking at. The second one has no devices yet, only its own food. */
+  household: number;
+  todos: DemoTodo[]; templates: (TodoTemplate & { active: boolean })[]; food: Food[];
+  used: (Food & { consumed_at: string })[];
   areas: DemoArea[]; theater: TheaterSummary;
   /** The saved room order; absent in tabs saved before it existed. */
   roomOrder?: string[];
@@ -80,9 +86,9 @@ export function createDemoState(scenario: Scenario = "normal", now = Date.now())
     extra: Partial<Schedule> = {}): Schedule => ({ id, target_kind: kind, target_name: name, params, due_at: due(offset, time),
     due_local: local(offset, time), source: "user", status: "pending", status_label: "待執行", result: "", created_by: DEMO_MEMBER,
     editable: true, ...extra });
-  const todo = (id: number, title: string, offset: number, extra: Partial<Todo & { owner: string }> = {}) => ({
-    id, title, due_date: dateAt(offset, now), due_time: null, end_date: null, end_time: null, assignee: DEMO_MEMBER, visibility: "private" as const, status: "open" as const,
-    source: "local" as const, read_only: false, light_reminder: false, light_area_ids: [], template_id: null, owner: DEMO_MEMBER, ...extra });
+  const todo = (id: number, title: string, offset: number, extra: Partial<DemoTodo> = {}): DemoTodo => ({
+    id, title, due_date: dateAt(offset, now), due_time: null, end_date: null, end_time: null, assignee: DEMO_MEMBER, visibility: "private", status: "open",
+    source: "local", read_only: false, light_reminder: false, light_area_ids: [], template_id: null, owner: DEMO_MEMBER, ...extra });
   const dehumidifier = (name: string, location: string, brand: "Panasonic" | "LG", power: boolean, mode: string, target: string,
     auto: boolean, sensor: string, threshold: number, humidity: number): Dehumidifier => ({
     name, location, brand, controllable: true,
@@ -96,7 +102,7 @@ export function createDemoState(scenario: Scenario = "normal", now = Date.now())
     sensor_humidity: offline ? null : humidity, sensor_temperature: offline ? null : 26, sensor_dew_point: offline ? null : dewPointOf(26, humidity),
   });
   return {
-    schema: 3, scenario, createdAt: now, nextId: 100,
+    schema: 4, household: 1, scenario, createdAt: now, nextId: 100,
     acs: empty ? [] : [
       { name: "客廳冷氣", location: "客廳", available: !offline, uncertain: false, power: offline ? null : "on", mode: offline ? null : "冷氣",
         temperature: offline ? null : 26, fan: offline ? null : "自動", updated_at: now / 1000 - 300 },
@@ -146,22 +152,29 @@ export function createDemoState(scenario: Scenario = "normal", now = Date.now())
       todo(7, "出差", 4, { end_date: dateAt(6, now) }),
       todo(4, "行事曆範例（唯讀）", 3, { source: "notion", read_only: true }),
       todo(5, "另一位成員的私人事項", 1, { assignee: "其他成員", owner: "其他成員" }),
+      todo(8, "繳水費", -1, { status: "done", completed_at: iso(20 * 3600_000) }),
     ],
     templates: empty ? [] : [{ id: 1, title: "倒垃圾", rule: "daily", weekdays: [], month_day: null, interval_days: null, due_time: "20:00", end_time: null,
       assignee: DEMO_MEMBER, visibility: "public", light_reminder: true, light_area_ids: [1], start_date: dateAt(-10, now), end_date: null,
       summary: "每天 20:00", active: true }],
     food: empty ? [] : [
-      { id: 1, name: "鮮奶", quantity: 1, unit: "瓶", expires_on: dateAt(-1, now), added_on: dateAt(-5, now), added_by: DEMO_MEMBER },
-      { id: 2, name: "雞蛋", quantity: 6, unit: "顆", expires_on: dateAt(0, now), added_on: dateAt(-4, now), added_by: DEMO_MEMBER },
-      { id: 3, name: "蘋果", quantity: 3, unit: "顆", expires_on: dateAt(3, now), added_on: dateAt(-2, now), added_by: DEMO_MEMBER },
+      { id: 1, name: "鮮奶", quantity: 1, unit: "瓶", expires_on: dateAt(-1, now), added_on: dateAt(-5, now), added_by: DEMO_MEMBER, household_id: 1 },
+      { id: 2, name: "雞蛋", quantity: 6, unit: "顆", expires_on: dateAt(0, now), added_on: dateAt(-4, now), added_by: DEMO_MEMBER, household_id: 1 },
+      { id: 3, name: "蘋果", quantity: 3, unit: "顆", expires_on: dateAt(3, now), added_on: dateAt(-2, now), added_by: DEMO_MEMBER, household_id: 1 },
+      { id: 4, name: "豆腐", quantity: 2, unit: "盒", expires_on: dateAt(2, now), added_on: dateAt(-1, now), added_by: DEMO_MEMBER, household_id: 2 },
     ],
-    areas: empty ? [] : ["客廳", "臥室"].map((name, i) => ({
-      id: i === 0 ? "demo-living" : "demo-bedroom", area_id: i + 1, resource_type: "grouped_light", hue_resource_id: `demo-room-${i}`,
+    used: empty ? [] : [{ id: 5, name: "吐司", quantity: 1, unit: "包", expires_on: dateAt(1, now), added_on: dateAt(-3, now), added_by: DEMO_MEMBER,
+      household_id: 1, consumed_at: iso(26 * 3600_000) }],
+    areas: empty ? [] : ["客廳", "臥室", "書桌"].map((name, i) => ({
+      id: ["demo-living", "demo-bedroom", "demo-desk"][i], area_id: i + 1, room: ["客廳", "臥室", "客廳"][i], resource_type: "grouped_light", hue_resource_id: `demo-room-${i}`,
       hue_resource_type: "room", hue_name: name, kind: "房間", display_name: name, reminders: true, is_default: i === 0,
       on: i === 0, brightness: i === 0 ? 65 : 30, light_count: 3,
-      color_control: { color_count: i === 0 ? 3 : 0, temperature_count: 3, min_kelvin: 2000, max_kelvin: 6500,
+      color_control: { color_count: i === 1 ? 0 : 3, temperature_count: 3, min_kelvin: 2000, max_kelvin: 6500,
         mode: "temperature" as const, hs: null, kelvin: 3000 },
-      scenes: [{ id: `demo-scene-${i}-day`, name: "日常照明", resource_type: "scene" }, { id: `demo-scene-${i}-night`, name: "柔和夜燈", resource_type: "scene" }],
+      // The bedroom has no scenes run by HA, so its card falls back to the plain ones.
+      scenes: [...(i === 1 ? [] : [{ id: `demo-scene-${i}-auto`, name: "HA居家照明", resource_type: "scene" },
+        { id: `demo-scene-${i}-hanight`, name: "HA深夜", resource_type: "scene" }]),
+        { id: `demo-scene-${i}-day`, name: "日常照明", resource_type: "scene" }, { id: `demo-scene-${i}-night`, name: "柔和夜燈", resource_type: "scene" }],
       notifications: [{ key: "alert:breathe", label: "呼吸燈", kind: "alert", action: "breathe" }],
       effects: [{ key: "no_effect", label: "停止特效", supported_count: 3, total_count: 3 }, { key: "candle", label: "燭光", supported_count: 3, total_count: 3 }],
     })),
@@ -179,16 +192,18 @@ function roomsOf(state: DemoState): string[] {
 
 export function devicesPage(state: DemoState, now = Date.now()): DevicesPage {
   const online = state.scenario !== "offline";
+  const here = state.household === HOUSEHOLDS[0].id;
   return {
     generated_at: new Date(now).toISOString(),
-    rooms: roomsOf(state),
+    rooms: here ? roomsOf(state) : [],
     home_assistant: { connected: online, online, received_at: now / 1000 - (online ? 2 : 180), age_seconds: online ? 2 : 180,
       stale_after_seconds: 90, capabilities: online ? ["climate_control", "ir_control", "hue_control", "theater_relay"] : [] },
-    acs: state.acs, irs: state.irs, sensors: state.sensors, presence: presence(state.scenario, now) as unknown as Row[],
-    dehumidifiers: state.dehumidifiers, computers: state.computers,
-    schedules: state.schedules.filter(s => s.status === "pending" || (["failed", "unknown", "claimed"].includes(s.status))),
-    auto_off: state.autoOff, automations: haAutomations(state.scenario, now),
-    options: { ac: AC_OPTIONS, schedule_targets: ["ac", "dehumidifier", "ir"] }, zone_editor: false,
+    acs: here ? state.acs : [], irs: here ? state.irs : [], sensors: here ? state.sensors : [],
+    presence: here ? presence(state.scenario, now) as unknown as Row[] : [],
+    dehumidifiers: here ? state.dehumidifiers : [], computers: here ? state.computers : [],
+    schedules: !here ? [] : state.schedules.filter(s => s.status === "pending" || (["failed", "unknown", "claimed"].includes(s.status))),
+    auto_off: here ? state.autoOff : [], automations: here ? haAutomations(state.scenario, now) : null, theater: here,
+    options: { ac: AC_OPTIONS, schedule_targets: ["ac", "dehumidifier", "ir"] }, zone_editor: here,
   };
 }
 
@@ -219,12 +234,6 @@ export function history(state: DemoState, now = Date.now()): History {
       power_w: mac ? Math.round((4 + 2.5 * Math.max(0, Math.sin(i / 30)) + (i >= 1320 && i < 1400 ? 9 : 0)) * 10) / 10 : null }));
   }
   return out;
-}
-
-export function weather(now = Date.now()): Weather {
-  return { location: "示範區", city: "示範城市", date_label: "今天", date: dateAt(0, now).slice(5).replace("-", "/"), wx: "多雲時晴", min_t: 25, max_t: 31, min_at: 26, max_at: 33, pop: 30,
-    observation: { station: "模擬測站", temp: 28, humidity: 65, observed_at: new Date(now + 8 * 3600_000).toISOString().slice(11, 16) },
-    forecast: { current_segment: { wx: "多雲時晴", min_t: 25, max_t: 31, pop: 30, rh: 65 }, next_24h: { wx: "多雲", min_t: 24, max_t: 30, pop: 20 } } };
 }
 
 export { DEMO_MEMBER };

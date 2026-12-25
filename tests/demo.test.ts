@@ -11,7 +11,7 @@ import { hb } from "../src/lib/hb";
 import { findRule } from "../src/lib/hb-rules";
 import { haIsFresh, observationText } from "../src/lib/home-assistant";
 import { byRoom, devicesOf, presenceOf, roomGroups, sensorHistory, acSegments } from "../src/lib/devices";
-import type { DevicesPage, History, TodoPage } from "../src/lib/api";
+import type { DevicesPage, FoodPage, History, TodoPage } from "../src/lib/api";
 import { todoSpan } from "../src/lib/types";
 
 const origin = "http://dashboard.test";
@@ -137,7 +137,43 @@ test("food by id; using it all up removes it", async () => {
   const first = sim.snapshot().food[0];
   assert.equal((await sim.handle(request(`/api/hb/food/${first.id}`, "PATCH", { quantity: 0 }))).status, 200);
   assert.ok(!sim.snapshot().food.some(f => f.id === first.id));
+  const shelf = async () => (await (await sim.handle(request("/api/hb/food"))).json()) as FoodPage;
+  assert.ok((await shelf()).used.some(f => f.id === first.id));
+  assert.equal((await sim.handle(request(`/api/hb/food/${first.id}/restore`, "POST"))).status, 200);
+  assert.ok((await shelf()).food.some(f => f.id === first.id));
+  assert.equal((await sim.handle(request(`/api/hb/food/${first.id}/remove`, "POST"))).status, 200);
+  assert.ok(![...(await shelf()).food, ...(await shelf()).used].some(f => f.id === first.id));
   assert.equal((await sim.handle(request("/api/hb/food", "POST", { name: "牛奶", quantity: 2, expires_on: "2026-12-01" }))).status, 200);
+});
+
+test("finished to-dos come back, deleted ones do not, and an existing one can start repeating", async () => {
+  const sim = createSimulator();
+  const lists = async () => (await (await sim.handle(request("/api/hb/todos"))).json()) as TodoPage;
+  const one = (await lists()).todos.find(t => t.title === "購買洗衣精")!;
+  await sim.handle(request(`/api/hb/todos/${one.id}/complete`, "POST"));
+  assert.ok((await lists()).done.some(t => t.id === one.id && t.completed_at));
+  assert.equal((await sim.handle(request(`/api/hb/todos/${one.id}/reopen`, "POST"))).status, 200);
+  await sim.handle(request(`/api/hb/todos/${one.id}`, "PATCH", { repeat: { rule: "monthly", month_day: 3 } }));
+  const page = await lists();
+  assert.ok(page.templates.some(t => t.id === page.todos.find(x => x.id === one.id)!.template_id));
+  assert.equal((await sim.handle(request(`/api/hb/todos/${one.id}`, "DELETE"))).status, 200);
+  assert.ok(![...(await lists()).todos, ...(await lists()).done].some(t => t.id === one.id));
+  const notion = page.todos.find(t => t.source === "notion")!;
+  assert.equal((await sim.handle(request(`/api/hb/todos/${notion.id}`, "DELETE"))).status, 409);
+});
+
+test("choosing the other home changes devices, lights and food, not to-dos", async () => {
+  const sim = createSimulator();
+  const get = async (path: string) => (await sim.handle(request(path))).json();
+  const before = await get("/api/hb/todos");
+  assert.equal((await sim.handle(request("/api/household", "PUT", { id: 9 }))).status, 404);
+  assert.equal((await sim.handle(request("/api/household", "PUT", { id: 2 }))).status, 200);
+  assert.equal((await get("/api/hb/households")).current, 2);
+  const there = (await get("/api/hb/devices")) as DevicesPage;
+  assert.deepEqual([there.rooms, there.acs, there.automations, there.theater], [[], [], null, false]);
+  assert.deepEqual((await get("/api/hb/lighting")).areas, []);
+  assert.deepEqual((await get("/api/hb/food")).food.map((f: { name: string }) => f.name), ["豆腐"]);
+  assert.deepEqual(await get("/api/hb/todos"), before);
 });
 
 test("scenarios are deterministic; failed writes do not persist", async () => {
@@ -173,6 +209,12 @@ test("the door to HomeButler lists every path and role; the tablet gets the devi
   assert.equal(findRule("GET", "todos", "remote"), "forbidden");
   assert.notEqual(findRule("GET", "revisions", "remote"), "forbidden");
   assert.equal(findRule("PATCH", "lighting/areas/1", "remote"), "forbidden");
+  for (const [method, path] of [["GET", "lighting"], ["PATCH", "lighting/light.one/state"], ["POST", "lighting/light.one/effect"],
+    ["POST", "lighting/scenes/abc/recall"], ["GET", "households"]]) assert.notEqual(findRule(method, path, "remote"), "forbidden", path);
+  for (const [method, path] of [["DELETE", "todos/1"], ["POST", "todos/1/reopen"], ["PATCH", "todo-templates/1"], ["POST", "food/1/remove"]]) {
+    assert.equal(findRule(method, path, "remote"), "forbidden", path);
+    assert.ok(findRule(method, path, "member"), path);
+  }
   assert.equal(findRule("GET", "system/status", "member"), null);
   assert.equal(findRule("DELETE", "devices", "member"), null);
   assert.notEqual(findRule("PUT", "rooms/order", "member"), "forbidden");
@@ -236,6 +278,21 @@ test("the door signs who is asking and never passes on what the browser claims",
     const oldTablet = await session({ lineUserId: "remote", name: "平板", role: "remote" });
     assert.equal((await GET(new Request(origin + "/api/hb/devices", { headers: { cookie: `dashboard_session=${oldTablet}` } }), ctx("devices"))).status, 401);
     assert.equal(seen.every(s => s.headers.get("Authorization") === "Bearer test-dashboard-key"), true);
+    // The home someone chose travels in the signed note, for a member only.
+    const household = async (cookie: string, path: string) => {
+      await GET(new Request(origin + "/api/hb/" + path, { headers: { cookie } }), ctx(path));
+      return (await jwtVerify(seen.at(-1)!.headers.get("X-Dashboard-Assertion")!, new TextEncoder().encode(ASSERTION))).payload.household;
+    };
+    assert.equal(await household(`dashboard_session=${alice}; dashboard_household=2`, "devices"), 2);
+    assert.equal(await household(`dashboard_session=${alice}; dashboard_household=x`, "devices"), undefined);
+    assert.equal(await household(`dashboard_session=${tablet}; dashboard_household=2`, "devices"), undefined);
+    const { PUT } = await import("../src/app/api/household/route");
+    const { POST: ticket } = await import("../src/app/api/cameras/ticket/route");
+    const remote = { cookie: `dashboard_session=${tablet}` };
+    const calls = seen.length;
+    assert.equal((await PUT(new Request(origin + "/api/household", { method: "PUT", headers: remote, body: JSON.stringify({ id: 2 }) }))).status, 403);
+    assert.equal((await ticket(new Request(origin + "/api/cameras/ticket", { method: "POST", headers: remote }))).status, 403);
+    assert.equal(seen.length, calls);
     delete process.env.DASHBOARD_ASSERTION_KEY;
     const unset = await GET(new Request(origin + "/api/hb/todos", { headers: { cookie: `dashboard_session=${alice}` } }), ctx("todos"));
     assert.equal(unset.status, 503);                                // never signs with an empty key
