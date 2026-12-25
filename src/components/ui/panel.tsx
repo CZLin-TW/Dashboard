@@ -66,7 +66,7 @@ function Panel({ panel, onClose }: { panel: OpenPanel; onClose: () => void }) {
           <TileFace {...panel.face} />
         </motion.div>
         <motion.div className="absolute flex flex-col items-center px-6"
-          style={{ width, height, left: "50%", marginLeft: -width / 2, top: 0, paddingTop: phone ? 72 : 36, paddingBottom: phone ? 44 : 28 }}
+          style={{ width, height, left: "50%", marginLeft: -width / 2, top: 0, paddingTop: phone ? 48 : 36, paddingBottom: phone ? 44 : 28 }}
           initial={{ opacity: 0, scale: 0.86 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.86, transition: { duration: 0.12 } }}
           transition={{ duration: 0.26, delay: reduce ? 0 : 0.1 }}>
           <OpenSettings.Provider value={() => setSettings(true)}>{panel.body}</OpenSettings.Provider>
@@ -175,14 +175,14 @@ export function VSlider({ value, onChange, onCommit, disabled, label, text, icon
     onChange(last.current);
   };
   return (
-    <div data-control className="flex flex-col items-center gap-3">
+    <div data-control className="flex flex-col items-center justify-center gap-3">
       <span className="num text-[17px] font-semibold">{text}</span>
       <div ref={ref} role="slider" tabIndex={0} aria-label={label} aria-valuemin={1} aria-valuemax={100} aria-valuenow={value} aria-orientation="vertical"
         onKeyDown={(e) => { const d = { ArrowUp: 5, ArrowDown: -5 }[e.key]; if (d && !disabled) { e.preventDefault(); const next = Math.min(100, Math.max(1, value + d)); onChange(next); onCommit(next); } }}
         onPointerDown={(e) => { if (disabled) return; e.currentTarget.setPointerCapture(e.pointerId); pick(e); }}
         onPointerMove={(e) => { if (last.current !== null) pick(e); }}
         onPointerUp={() => { if (last.current !== null) onCommit(last.current); last.current = null; }} onPointerCancel={() => { last.current = null; }}
-        className="relative h-[270px] w-[112px] touch-none overflow-hidden rounded-[36px]" style={{ background: gradient ?? "rgba(0,0,0,0.28)", opacity: off ? 0.45 : 1 }}>
+        className="relative max-h-[270px] w-[112px] flex-1 touch-none overflow-hidden rounded-[36px]" style={{ background: gradient ?? "rgba(0,0,0,0.28)", opacity: off ? 0.45 : 1 }}>
         {!gradient && <div className="absolute inset-x-0 bottom-0 bg-white" style={{ height: off ? 0 : `${value}%` }} />}
         {gradient && !off && <div className="absolute inset-x-4 h-[10px] rounded-full bg-white shadow-[0_1px_6px_rgba(0,0,0,0.35)]" style={{ bottom: `calc(${value}% * 0.9 + 3%)` }} />}
         <Icon className={`absolute bottom-5 left-1/2 h-7 w-7 -translate-x-1/2 ${gradient ? "text-black/45" : off ? "text-white/60" : "text-[#E0A20C]"}`} strokeWidth={2} />

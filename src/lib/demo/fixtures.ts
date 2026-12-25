@@ -177,6 +177,8 @@ export function createDemoState(scenario: Scenario = "normal", now = Date.now())
       // The bedroom has no scenes run by HA, so its card falls back to the plain ones.
       scenes: [...(i === 1 ? [] : [{ id: `demo-scene-${i}-auto`, name: "HA居家照明", resource_type: "scene" },
         { id: `demo-scene-${i}-hanight`, name: "HA深夜", resource_type: "scene" }]),
+        // Five in the living room, one with a long name: the panel has to fit them on a small phone.
+        ...(i === 0 ? ["HA工作光線", "HA晚餐後的柔和閱讀燈光", "HA看電影"].map((name, n) => ({ id: `demo-scene-0-more-${n}`, name, resource_type: "scene" })) : []),
         { id: `demo-scene-${i}-day`, name: "日常照明", resource_type: "scene" }, { id: `demo-scene-${i}-night`, name: "柔和夜燈", resource_type: "scene" }],
       notifications: [{ key: "alert:breathe", label: "呼吸燈", kind: "alert", action: "breathe" }],
       effects: [{ key: "no_effect", label: "停止特效", supported_count: 3, total_count: 3 }, { key: "candle", label: "燭光", supported_count: 3, total_count: 3 }],

@@ -66,7 +66,8 @@ export function LightPanel({ area, lighting }: Props) {
   return (
     <>
       <PanelTitle title={lightName(area)} sub={sub} />
-      <div className="flex w-full flex-1 items-center justify-center gap-10">
+      {/* 高度不夠時先縮滑桿，縮到底才輪到場景區捲動。 */}
+      <div className="mt-5 flex min-h-[190px] w-full flex-1 justify-center gap-10">
         <VSlider value={brightness ?? level} disabled={disabled} off={!on && brightness === null} label={`${lightName(area)}亮度`}
           text={`${brightness ?? level}%`} icon={Sun} onChange={setBrightness} onCommit={commitBrightness} />
         {white && (
@@ -80,7 +81,7 @@ export function LightPanel({ area, lighting }: Props) {
           {main.map((scene) => (
             <button key={scene.id} type="button" disabled={disabled} onClick={() => lighting.recall(area, scene)}
               className="flex h-[52px] items-center gap-2.5 rounded-[20px] bg-black/28 px-4 text-left text-[15px] font-semibold text-white disabled:opacity-40">
-              <Lightbulb className="h-4 w-4 shrink-0" /><span className="truncate">{sceneLabel(scene)}</span>
+              <Lightbulb className="h-4 w-4 shrink-0" /><span className="line-clamp-2 leading-tight">{sceneLabel(scene)}</span>
             </button>
           ))}
         </div>
