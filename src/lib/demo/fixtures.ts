@@ -195,10 +195,10 @@ function roomsOf(state: DemoState): string[] {
 
 /** Shown at the last of its usual times; offline it stopped coming and is nearly empty. */
 function einkFrame(state: DemoState, now: number): EinkFrame {
-  const usual = [-1, 0, 1].flatMap(day => ["06:00", "20:00"].map(time => Date.parse(`${dateAt(day, now)}T${time}:00+08:00`) / 1000));
+  const usual = [-1, 0, 1].flatMap(day => ["06:00", "18:00"].map(time => Date.parse(`${dateAt(day, now)}T${time}:00+08:00`) / 1000));
   const next = usual.findIndex(at => at * 1000 > now);
   const lost = state.scenario === "offline";
-  return { enabled: true, times: ["06:00", "20:00"], ...state.frame, battery: lost ? 12 : 92,
+  return { enabled: true, times: ["06:00", "18:00"], ...state.frame, battery: lost ? 12 : 92,
     shown_at: usual[next - (lost ? 2 : 1)] + 40, next_at: usual[lost ? next - 1 : next], late: lost && state.frame?.enabled !== false };
 }
 

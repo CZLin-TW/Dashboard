@@ -68,7 +68,7 @@ test("the e-ink frame: its settings are saved, wrong times refused, another home
   const sim = createSimulator();
   const put = (body: unknown) => sim.handle(request("/api/hb/frame", "PUT", body));
   const first = (await page(sim)).frame!;
-  assert.deepEqual([first.enabled, first.times, first.late, oldWakeUp(first)], [true, ["06:00", "20:00"], false, null]);
+  assert.deepEqual([first.enabled, first.times, first.late, oldWakeUp(first)], [true, ["06:00", "18:00"], false, null]);
   assert.equal((await put({ enabled: true, times: ["21:15", "07:30"] })).status, 200);
   const changed = (await page(sim)).frame!;
   assert.deepEqual(changed.times, ["07:30", "21:15"]);
