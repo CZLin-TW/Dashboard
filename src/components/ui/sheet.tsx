@@ -2,7 +2,7 @@
 
 import { useEffect, type ReactNode } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { Check, ChevronRight, X } from "lucide-react";
+import { Check, ChevronRight, ChevronsUpDown, X } from "lucide-react";
 import { C } from "./tile";
 
 export const SPRING = { type: "spring", stiffness: 330, damping: 34, mass: 0.9 } as const;
@@ -33,6 +33,26 @@ export function Row({ label, value, tone, chevron, children, onClick }: { label:
       <span className="min-w-0 truncate" style={tone === "action" ? { color: C.blue } : tone === "danger" ? { color: C.red } : undefined}>{label}</span>
       <span className="flex shrink-0 items-center gap-1 text-mute">{value && <span className="num">{value}</span>}{children}{chevron && <ChevronRight className="h-4 w-4 opacity-60" />}</span>
     </Tag>
+  );
+}
+
+/** iOS 設定列上的下拉選單：值在右邊，點整個值都會打開系統的選單。 */
+export function SelectRow({ label, value, options, onChange, disabled }: {
+  label: string; value: string; options: { value: string; label: string }[]; onChange: (value: string) => void; disabled?: boolean;
+}) {
+  // 目前的值不在選項裡（例如後端存了別的數字）時照樣列出來，不能讓畫面顯示成別的值。
+  const listed = options.some((o) => o.value === value) ? options : [{ value, label: value || "—" }, ...options];
+  return (
+    <Row label={label}>
+      <span className={`relative -my-2 flex min-w-0 items-center gap-1 py-2 text-[15px] text-cool ${disabled ? "opacity-40" : ""}`}>
+        <span className="truncate">{listed.find((o) => o.value === value)?.label}</span>
+        <ChevronsUpDown className="h-4 w-4 shrink-0 text-faint" />
+        <select aria-label={label} value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)}
+          className="absolute inset-0 h-full w-full cursor-pointer text-[16px] text-black opacity-0">
+          {listed.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+        </select>
+      </span>
+    </Row>
   );
 }
 

@@ -57,7 +57,7 @@ function CameraRow({ cameras, failed, shots, put, paused, hidden, onOpen }: {
     return <p role="status" className="mb-8 rounded-[22px] bg-[#E7E4DC] px-5 py-6 text-[14px] text-mute">監視器暫時連不上，重試中。</p>;
   }
   return (
-    <section aria-label="監視器" className="-mx-5 mb-8 flex snap-x gap-3 overflow-x-auto px-5 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" style={{ scrollPaddingInline: 20 }}>
+    <section aria-label="監視器" className="-mx-4 mb-8 flex snap-x gap-3 overflow-x-auto px-4 sm:-mx-8 sm:px-8 scroll-px-4 pb-1 sm:scroll-px-8 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       {cameras.map((camera) => (
         <CameraTile key={camera.id} camera={camera} shot={shots[camera.id]} put={put} paused={paused}
           hidden={hidden === camera.id} onOpen={onOpen} />

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Fan } from "lucide-react";
-import { PanelTitle } from "@/components/ui/panel";
+import { PanelTitle, ScheduleLine } from "@/components/ui/panel";
 import type { TileInfo } from "@/components/ui/tile";
 import { failureText, Notice, scheduleNote } from "@/components/devices/control";
 import { send, type DevicesPage, type Ir } from "@/lib/api";
@@ -16,7 +16,8 @@ export function irTile(ir: Ir, page: DevicesPage): TileInfo {
 const FAILED_FOR = 4_000;
 
 /** 紅外線是單向的：按鍵只說送出中或失敗，不宣稱設備真的動了。 */
-export function IrPanel({ ir }: { ir: Ir }) {
+export function IrPanel({ ir, page }: { ir: Ir; page: DevicesPage }) {
+  const note = scheduleNote(schedulesFor(page, ir.name));
   const [tap, setTap] = useState<string | null>(null);
   const [failed, setFailed] = useState<{ button: string; message: string } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -57,8 +58,9 @@ export function IrPanel({ ir }: { ir: Ir }) {
           ))}
         </div>
       </div>
-      <div className="mt-4 flex min-h-[52px] items-center px-14">
+      <div className="mt-4 flex min-h-[52px] flex-col items-center justify-center px-14">
         <Notice>{failed && `${failed.button}：${failed.message}`}</Notice>
+        {note && <ScheduleLine>{note.text}</ScheduleLine>}
       </div>
     </>
   );

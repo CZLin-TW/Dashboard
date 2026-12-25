@@ -1,8 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ChevronDown, Cpu } from "lucide-react";
-import { Card } from "@/components/ui/card";
+import { ChevronDown } from "lucide-react";
 import { Collapse } from "@/components/ui/collapse";
 import { TheaterSection } from "@/components/devices/theater-section";
 import { ComputerCharts } from "@/components/devices/lazy-charts";
@@ -135,27 +134,13 @@ export function ComputerCard({
   const watchdogs = useMemo(() => watchdogViews(rawWatchdogs, pc.online), [rawWatchdogs, pc.online]);
 
   return (
-    <Card>
-      {/* ── 卡頭：IP + 在線指示燈 + heartbeat ── */}
-      <div className="flex items-center justify-between gap-2.5">
-        <div className="flex min-w-0 items-center gap-2">
-          <span className="grid h-5 w-5 place-items-center text-mute">
-            <Cpu className="h-5 w-5" strokeWidth={1.8} />
-          </span>
-          <span className="num truncate text-[22px] font-bold tracking-[-0.01em] text-foreground">{pc.hostname || pc.ip}</span>
-        </div>
-        <span className="flex flex-shrink-0 items-center gap-1.5">
-          <span
-            className={`h-2 w-2 rounded-full ${pc.online ? "bg-fresh" : "bg-mute"}`}
-            aria-hidden
-          />
-          <span className="text-[11.5px] text-mute">
-            {pc.online ? relativeFromHeartbeat(pc.last_heartbeat_at) : "離線"}
-          </span>
-        </span>
-      </div>
-
-      {pc.hostname && <p className="num text-xs text-mute">{pc.ip}</p>}
+    <div className="space-y-3">
+      {/* 名稱在面板標題；這裡只有在線與最後回報 */}
+      <p className="flex items-center gap-1.5 px-1 text-[13px] text-mute">
+        <span className={`h-2 w-2 rounded-full ${pc.online ? "bg-fresh" : "bg-mute"}`} aria-hidden />
+        <span>{pc.online ? relativeFromHeartbeat(pc.last_heartbeat_at) : "離線"}</span>
+        {pc.hostname && <span className="num">· {pc.ip}</span>}
+      </p>
 
       {/* ── 當下值：CPU/GPU 各自一行（用量｜溫度） ── */}
       <div className="grid grid-cols-1 gap-2">
@@ -200,6 +185,6 @@ export function ComputerCard({
           onFlagChange={onTheaterFlagChange ?? (() => {})}
         />
       )}
-    </Card>
+    </div>
   );
 }

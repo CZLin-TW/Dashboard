@@ -5,7 +5,7 @@ import { Droplets } from "lucide-react";
 import { AutoModeChart } from "@/components/devices/lazy-charts";
 import { failureText, Notice, PowerButton, scheduleNote } from "@/components/devices/control";
 import { PanelTitle, Ring, ScheduleLine } from "@/components/ui/panel";
-import { Group, Row, Toggle } from "@/components/ui/sheet";
+import { Group, SelectRow, Toggle } from "@/components/ui/sheet";
 import { C, type TileInfo } from "@/components/ui/tile";
 import { send, type Dehumidifier, type DevicesPage, type History } from "@/lib/api";
 import { isNight } from "@/lib/dehumidifier";
@@ -133,22 +133,6 @@ export function DehumidifierPanel({ unit, page, onChanged }: Props) {
           onClick={() => command({ power: status.power === true ? "off" : "on" })} />
       </div>
     </>
-  );
-}
-
-/** iOS 設定列上的下拉選單：值在右邊，點了用系統的選單。 */
-function SelectRow({ label, value, options, onChange, disabled }: {
-  label: string; value: string; options: { value: string; label: string }[]; onChange: (value: string) => void; disabled?: boolean;
-}) {
-  // 目前的值不在選項裡（例如後端存了別的數字）時照樣列出來，不能讓畫面顯示成別的值。
-  const listed = options.some((o) => o.value === value) ? options : [{ value, label: value || "—" }, ...options];
-  return (
-    <Row label={label}>
-      <select aria-label={label} value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)}
-        className="max-w-[60%] bg-transparent text-right text-[15px] text-cool disabled:opacity-40">
-        {listed.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-      </select>
-    </Row>
   );
 }
 

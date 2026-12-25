@@ -414,7 +414,7 @@ function demoCamera(path: string, form: URLSearchParams, state: DemoState): Resp
     <rect width="1152" height="648" fill="${wall}"/><path d="M0 430H1152V648H0Z" fill="${floor}"/>
     <rect x="160" y="90" width="300" height="190" fill="#DCE9F2"/><path d="M620 330h380v130H620z" fill="#5E6B72"/>
     <circle cx="${x}" cy="360" r="34" fill="#2F3A40"/><rect x="${x - 40}" y="396" width="80" height="170" rx="36" fill="#2F3A40"/>
-    <text x="40" y="610" font-family="sans-serif" font-size="40" fill="#fff">模擬畫面 ${now}</text></svg>`,
+    <text x="40" y="70" font-family="sans-serif" font-size="40" fill="#fff">模擬畫面 ${now}</text></svg>`,
     { headers: { "Content-Type": "image/svg+xml", "Cache-Control": "no-store" } });
 }
 

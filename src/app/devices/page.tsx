@@ -65,7 +65,7 @@ export default function DevicesPage() {
     );
     const id = `device:${d.name}`;
     if (d.kind === "ac") return { id, info: acTile(d.ac, current), body: <AcPanel ac={d.ac} page={current} onChanged={page.refetch} />, settings: () => schedule };
-    if (d.kind === "ir") return { id, info: irTile(d.ir, current), body: <IrPanel ir={d.ir} />, settings: () => schedule };
+    if (d.kind === "ir") return { id, info: irTile(d.ir, current), body: <IrPanel ir={d.ir} page={current} />, settings: () => schedule };
     if (d.kind === "dehumidifier") return { id, info: dehumidifierTile(d.dehumidifier, current),
       body: <DehumidifierPanel unit={d.dehumidifier} page={current} onChanged={page.refetch} />,
       settings: () => <><DehumidifierSettings unit={d.dehumidifier} page={current} onChanged={page.refetch} history={history} />{schedule}</> };
@@ -129,7 +129,7 @@ export default function DevicesPage() {
 
   const tempDomain = computerTemperatures(computers);
   const computerItems = computers.map((c): Item => ({ id: `computer:${c.ip}`, info: computerTile(c), body: (
-    <InfoPanel title={c.hostname || c.ip} bare>
+    <InfoPanel title={c.hostname || c.ip}>
       <ComputerCard pc={c} tempDomain={tempDomain} theater={summary && summary.agent_id === c.hostname ? summary : undefined}
         theaterOffline={theater.offline} theaterRefreshing={theater.loading} theaterSaving={theater.saving} theaterStale={theater.stale}
         theaterSaveError={theater.saveError} onTheaterRefresh={theater.refetch} onTheaterFlagChange={theater.setFlag} />
@@ -251,12 +251,12 @@ function Pill({ icon: Icon, hue, children }: { icon: LucideIcon; hue: Hue; child
   return <span className="num flex items-center gap-1 text-[14px] font-medium text-soft"><Icon className="h-4 w-4" style={{ color: C[hue] }} strokeWidth={2.2} />{children}</span>;
 }
 
-/** 只看的內容：深色面板裡一張可捲的淺色卡。bare＝內容自己有卡片外框。 */
-function InfoPanel({ title, sub, bare, children }: { title: string; sub?: string; bare?: boolean; children: ReactNode }) {
+/** 只看的內容：深色面板裡一張可捲的淺色卡。 */
+function InfoPanel({ title, sub, children }: { title: string; sub?: string; children: ReactNode }) {
   return (
     <>
       <PanelTitle title={title} sub={sub} />
-      <div data-control className={`mt-5 min-h-0 w-full overflow-y-auto rounded-[24px] text-foreground ${bare ? "" : "bg-white p-4"}`}>{children}</div>
+      <div data-control className="mt-5 min-h-0 w-full overflow-y-auto rounded-[24px] bg-white p-4 text-foreground">{children}</div>
     </>
   );
 }
