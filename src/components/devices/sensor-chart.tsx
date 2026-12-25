@@ -10,6 +10,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { ChartFrame, FRAME } from "@/components/devices/chart-frame";
 import { type SensorChartPoint, type SensorHistoryRaw, dayTicks, hhmm, toSensorChartHistory } from "@/lib/sensor";
 import type { AcSegment } from "@/lib/ac";
 import { modeColor } from "@/lib/ac";
@@ -33,8 +34,8 @@ interface SubChartProps {
 
 function SubChart({ data, ticks, yTicks, dataKey, color, unit, domain, acSegments, dehumSegments }: SubChartProps) {
   return (
-    <ResponsiveContainer width="100%" height={240}>
-      <LineChart data={data} margin={{ top: 6, right: 8, left: 0, bottom: 0 }}>
+    <ResponsiveContainer width="100%" height={FRAME.height}>
+      <LineChart data={data} margin={{ top: FRAME.top, right: FRAME.right, left: 0, bottom: 0 }}>
         <defs>
           {/* 除濕機 on 區段的斜紋（45°）。底色全透明，只有線條；線條明顯但仍讓溫濕度折線可讀。 */}
           <pattern id={DEHUM_PATTERN_ID} patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)">
@@ -75,6 +76,7 @@ function SubChart({ data, ticks, yTicks, dataKey, color, unit, domain, acSegment
           tickFormatter={hhmm}
           tick={{ fontSize: 10, fill: "var(--color-mute)" }}
           stroke="var(--color-line)"
+          height={FRAME.axis}
         />
         <YAxis
           domain={domain}
@@ -82,7 +84,7 @@ function SubChart({ data, ticks, yTicks, dataKey, color, unit, domain, acSegment
           interval={0}
           tick={{ fontSize: 10, fill: "var(--color-mute)" }}
           stroke="var(--color-line)"
-          width={48}
+          width={FRAME.left}
         />
         <Tooltip
           contentStyle={{
@@ -150,33 +152,32 @@ export function SensorChart({ metric, history, domain, acSegments, dehumSegments
   const hasDehum = (dehumSegments?.length ?? 0) > 0;
 
   return (
-    <div className="space-y-1">
-      {(hasAc || hasDehum) && (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-1 text-[10px] text-mute">
-          {hasAc && (
-            <span className="inline-flex items-center gap-1">
-              <span className="inline-block h-2.5 w-3.5 rounded-[2px]" style={{ background: "var(--color-cool)", opacity: 0.45 }} />
-              空調
-            </span>
-          )}
-          {hasDehum && (
-            <span className="inline-flex items-center gap-1">
-              {/* 自帶 pattern（比 chart 上的更明顯一點），不依賴 chart SVG 的 defs */}
-              <svg width="14" height="10" style={{ display: "block" }}>
-                <defs>
-                  <pattern id={`${DEHUM_PATTERN_ID}-legend`} patternUnits="userSpaceOnUse" width="5" height="5" patternTransform="rotate(45)">
-                    <line x1="0" y1="0" x2="0" y2="5" stroke="var(--color-fresh)" strokeWidth="1.6" strokeOpacity={0.8} />
-                  </pattern>
-                </defs>
-                <rect width="14" height="10" rx="2" fill={`url(#${DEHUM_PATTERN_ID}-legend)`} />
-              </svg>
-              除濕機
-            </span>
-          )}
-        </div>
-      )}
+    <ChartFrame legend={
+      <>
+        {hasAc && (
+          <span className="inline-flex items-center gap-1">
+            <span className="inline-block h-2.5 w-3.5 rounded-[2px]" style={{ background: "var(--color-cool)", opacity: 0.45 }} />
+            空調
+          </span>
+        )}
+        {hasDehum && (
+          <span className="inline-flex items-center gap-1">
+            {/* 自帶 pattern（比 chart 上的更明顯一點），不依賴 chart SVG 的 defs */}
+            <svg width="14" height="10" style={{ display: "block" }}>
+              <defs>
+                <pattern id={`${DEHUM_PATTERN_ID}-legend`} patternUnits="userSpaceOnUse" width="5" height="5" patternTransform="rotate(45)">
+                  <line x1="0" y1="0" x2="0" y2="5" stroke="var(--color-fresh)" strokeWidth="1.6" strokeOpacity={0.8} />
+                </pattern>
+              </defs>
+              <rect width="14" height="10" rx="2" fill={`url(#${DEHUM_PATTERN_ID}-legend)`} />
+            </svg>
+            除濕機
+          </span>
+        )}
+      </>
+    }>
       <SubChart data={data} ticks={dayTicks(data[data.length - 1].t)} yTicks={makeYTicks(domain, step(domain))} dataKey={dataKey}
         color={color} unit={unit} domain={domain} acSegments={acSegments} dehumSegments={dehumSegments} />
-    </div>
+    </ChartFrame>
   );
 }
