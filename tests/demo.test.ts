@@ -88,14 +88,15 @@ test("the e-ink frame: its settings are saved, wrong times refused, another home
 });
 
 test("the frame wakes once more at the time it was last told before new times count", () => {
-  const now = new Date(2026, 11, 25, 12, 0);
-  const at = (day: number, hour: number) => new Date(2026, 11, day, hour, 0).getTime() / 1000;
+  const at = (day: number, hour: number) => Date.UTC(2026, 11, day, hour - 8) / 1000;   // 台灣時間
+  const now = at(25, 12) * 1000;
   const frame = { enabled: true, times: ["06:00", "20:00"], battery: 90, shown_at: null, next_at: at(25, 20), late: false };
-  assert.equal(oldWakeUp(frame, +now), null);
-  assert.equal(oldWakeUp({ ...frame, times: ["07:30"] }, +now), "20:00");
-  assert.equal(oldWakeUp({ ...frame, times: ["07:30"], next_at: at(26, 6) }, +now), "明天 06:00");
-  assert.equal(oldWakeUp({ ...frame, times: ["07:30"], next_at: at(25, 6) }, +now), null);
+  assert.equal(oldWakeUp(frame, now), null);
+  assert.equal(oldWakeUp({ ...frame, times: ["07:30"] }, now), "20:00");
+  assert.equal(oldWakeUp({ ...frame, times: ["07:30"], next_at: at(26, 6) }, now), "明天 06:00");
+  assert.equal(oldWakeUp({ ...frame, times: ["07:30"], next_at: at(25, 6) }, now), null);
   assert.equal(frameTimeLabel(at(24, 20), now), "昨天 20:00");
+  assert.equal(frameTimeLabel(at(20, 6), now), "12/20 06:00");
   assert.equal(timesReady(["06:00", "06:00"]), false);
   assert.equal(timesReady(["06:00", "20:00"]), true);
 });

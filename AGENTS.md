@@ -118,6 +118,7 @@ This version has breaking changes — APIs, conventions, and file structure may 
 - demo 只驗證 UI 與模擬資料互動；不能據此宣稱真實家電、登入權限、後端排程或推播已通過測試。手機 viewport 檢查也不等於 iPhone Safari 實機測試。
 - 測試模式模擬的是 HomeButler v2 經 `/api/hb` 的回應。新增或修改 API 資料格式時，同步更新 `src/lib/demo/fixtures.ts`、`src/lib/demo/simulator.ts` 與 `tests/demo.test.ts`；未知 API 應維持拒絕，不得退回真實後端。
 - 修改 demo／API 契約後執行 `npm run test:demo`；程式變更依範圍執行 lint、build 與相關 UI 操作檢查。純文件修改不需重跑應用測試，也不 bump 版本。
+- 推送前另用 `TZ=UTC npm run test:demo` 跑一次：Vercel 與 GitHub 都在 UTC，這台是台灣時區，與時間有關的測試可能只在這台會過（2026-12-25 v2.1.0 第一次推送因此沒部署成功）。
 
 # 版本管理
 
