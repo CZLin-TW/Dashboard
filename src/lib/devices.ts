@@ -118,8 +118,9 @@ export function presenceOf(page: DevicesPage | null): HaSnapshot | null {
     zone_editor: page.zone_editor };
 }
 
+/** null while the page is not read yet, or when the rules belong to another household. */
 export function automationsOf(page: DevicesPage | null): HaAutomationLog | null {
-  if (!page) return null;
+  if (!page?.automations) return null;
   return { configured: true, ...page.automations } as unknown as HaAutomationLog;
 }
 
