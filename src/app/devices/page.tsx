@@ -1,49 +1,38 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, Suspense, type ReactNode } from "react";
-import { useSearchParams } from "next/navigation";
-import { Activity, AlertTriangle, ArrowUpDown, Cpu, Clapperboard, Droplet, House, Pin, RefreshCw, Thermometer, User, Zap,
-  type LucideIcon } from "lucide-react";
-import { useCachedFetch } from "@/hooks/use-cached-fetch";
+import { useEffect, useState, type ReactNode } from "react";
+import { Droplets, RefreshCw, Thermometer, UserRound, type LucideIcon } from "lucide-react";
 import { useAutoRefresh } from "@/hooks/use-auto-refresh";
-import { usePinnedDevices } from "@/hooks/use-pinned-devices";
+import { useCachedFetch } from "@/hooks/use-cached-fetch";
+import { useLighting } from "@/hooks/use-lighting";
+import { useTheater } from "@/hooks/use-theater";
 import { useUser } from "@/hooks/use-user";
-import { PinButton, PANEL_BASE } from "@/components/ui/device-controls";
-import { CompactTile, ExpandRow, PanelHeader, TileBadge, TileGrid, type TileTone } from "@/components/ui/tile-grid";
-import { PageHeader } from "@/components/ui/page-header";
-import { DeviceTiles } from "@/components/devices/device-tiles";
-import { ComputerCard } from "@/components/devices/computer-card";
-import { TheaterSection } from "@/components/devices/theater-section";
+import { PageFrame } from "@/components/layout/page-frame";
+import { PanelHost, PanelTitle, type OpenPanel } from "@/components/ui/panel";
+import { C, Tile, TileFace, type Hue, type Rect, type TileInfo } from "@/components/ui/tile";
+import { AcPanel, acTile } from "@/components/devices/ac-panel";
 import { AutomationCard } from "@/components/devices/automation-card";
-import { Card } from "@/components/ui/card";
-import { HomeAssistantPanel } from "@/components/devices/home-assistant-panel";
+import { Cameras } from "@/components/devices/cameras";
+import { ComputerCard } from "@/components/devices/computer-card";
+import { TINT } from "@/components/devices/control";
+import { DehumidifierPanel, DehumidifierSettings, dehumidifierTile } from "@/components/devices/dehumidifier-panel";
+import { automationTile, computerTile, observationTile, sensorTile, theaterTile } from "@/components/devices/info-tiles";
+import { IrPanel, irTile } from "@/components/devices/ir-panel";
 import { SensorChart } from "@/components/devices/lazy-charts";
+import { LightPanel, LightSettings, lightTile } from "@/components/devices/light-panel";
 import { RoomOrderEditor } from "@/components/devices/room-order-editor";
-import { memoryPressureDisplay, relativeFromHeartbeat, validSocTemperature, watchdogSummary, watchdogViews, type ComputerPC } from "@/lib/computer";
-import { THEATER_TV_STATE_LABELS, type TheaterFlagKey, type TheaterSummary } from "@/lib/theater";
+import { ScheduleSection } from "@/components/devices/schedule-section";
+import { TheaterSection } from "@/components/devices/theater-section";
+import { HB, type DevicesPage as PageData, type History } from "@/lib/api";
+import { validSocTemperature, type ComputerPC } from "@/lib/computer";
+import { NO_ROOM, acSegments, automationsOf, byRoom, computerOf, dehumidifierSegmentsAt, devicesOf, presenceOf, roomGroups, sensorHistory,
+  type UiDevice } from "@/lib/devices";
+import { haIsFresh } from "@/lib/home-assistant";
+import { schedulesFor } from "@/lib/schedule";
 import { computeSensorDomains } from "@/lib/sensor";
-import { HB, ago, send, type DevicesPage as PageData, type History } from "@/lib/api";
-import { KIND_ICON, acSegments, automationsOf, byRoom, computerOf, dehumidifierSegmentsAt, devicesOf, presenceOf, roomGroups,
-  sensorHistory } from "@/lib/devices";
-import { automationTimeLabel, automationView, haIsFresh, type HaAutomationLog } from "@/lib/home-assistant";
 
-/** `/devices?target=<設備名稱>`：打開那台的控制並捲過去。 */
-function DeviceScrollTarget({ onTarget }: { onTarget: (name: string) => void }) {
-  const searchParams = useSearchParams();
-  const targetDevice = searchParams.get("target");
-
-  useEffect(() => {
-    if (!targetDevice) return;
-    onTarget(targetDevice);
-    const t = setTimeout(() => {
-      const el = [...document.querySelectorAll<HTMLElement>("[data-tile]")].find((e) => e.dataset.tile === targetDevice && e.offsetParent);
-      el?.scrollIntoView({ behavior: "smooth", block: "start" });
-    }, 350);
-    return () => clearTimeout(t);
-  }, [targetDevice, onTarget]);
-
-  return null;
-}
+/** One thing on the page: its tile, and what opens when it is tapped (nothing for plain readings). */
+interface Item { id: string; info: TileInfo; body?: ReactNode; settings?: OpenPanel["settings"] }
 
 export default function DevicesPage() {
   // One read for the whole page (database and HA's latest snapshot only, so it is cheap): every 7 s
@@ -52,323 +41,222 @@ export default function DevicesPage() {
   useAutoRefresh(page.refetch, 7_000, 0);
   const { data: history, refetch: refetchHistory } = useCachedFetch<History | null>(HB("history"), null);
   useAutoRefresh(refetchHistory, 300_000, 0);
-  const data = page.data;
-  const devices = devicesOf(data);
-  const pin = usePinnedDevices();
-  const sensors = byRoom(data, data?.sensors ?? []);
+  const theater = useTheater();
+  const lighting = useLighting();
   const { currentUser } = useUser();
-  const canOrderRooms = !!currentUser && currentUser.role !== "remote" && (data?.rooms ?? []).length > 1;
+  const member = !!currentUser && currentUser.role !== "remote";
+
+  const [open, setOpen] = useState<{ id: string; from: Rect } | null>(null);
+  const [hidden, setHidden] = useState<string | null>(null);
   const [orderingRooms, setOrderingRooms] = useState(false);
-  const controllable = devices.filter((d) => d.kind !== "sensor");
+
+  const data = page.data;
+  const sensors = byRoom(data, data?.sensors ?? []);
+  const controllable = devicesOf(data).filter((d) => d.kind !== "sensor");
   const computers = (data?.computers ?? []).map((c) => computerOf(c, history)).sort((a, b) => a.ip.localeCompare(b.ip));
-  const automations = automationsOf(data);
   const presence = presenceOf(data);
-  const [expandedDevice, setExpandedDevice] = useState<string | null>(null);
-  const [expandedSensor, setExpandedSensor] = useState<string | null>(null);
-  const automationSummary = automationRow(automations, !!page.error);
-  // 房間標題旁的摘要：那個房間第一個有讀數的感測器，加上空間感測（只有成員拿得到）的有人／無人。
-  const presenceFresh = haIsFresh(presence, page.updatedAt, page.updatedAt ?? 0, !!page.error || page.isStale);
-  function roomSummary(room: string): { key: string; text: string; Icon: LucideIcon; tone: string }[] {
-    const parts: { key: string; text: string; Icon: LucideIcon; tone: string }[] = [];
-    const sensor = sensors.find((s) => s.location === room && s.available);
-    if (sensor?.temperature != null) parts.push({ key: "t", text: `${sensor.temperature}°`, Icon: Thermometer, tone: "var(--color-chart-temperature)" });
-    if (sensor?.humidity != null) parts.push({ key: "h", text: `${sensor.humidity}%`, Icon: Droplet, tone: "var(--color-chart-humidity)" });
-    const occupancy = presenceFresh ? (presence?.observations ?? []).filter((o) => o.kind === "occupancy" && o.area === room && o.available) : [];
-    if (occupancy.some((o) => o.value === true)) parts.push({ key: "p", text: "有人", Icon: User, tone: "var(--color-fresh)" });
-    else if (occupancy.length > 0 && occupancy.every((o) => o.value === false)) parts.push({ key: "p", text: "無人", Icon: User, tone: "var(--color-faint)" });
-    return parts;
-  }
+  const presenceFresh = haIsFresh(presence, page.updatedAt, useNow(member), !!page.error || page.isStale);
+  const observations = member ? presence?.observations ?? [] : [];
 
-  const { data: theater, error: theaterError, loading: theaterRefreshing,
-    isStale: theaterStale, refetch: refetchTheater } = useCachedFetch<TheaterSummary | null>(HB("theater"), null);
-  useAutoRefresh(refetchTheater);
-  const theaterOffline = !!theaterError;
-  const [theaterSavingRequest, setTheaterSavingRequest] = useState<{ refetch: typeof refetchTheater } | null>(null);
-  const theaterSaving = theaterSavingRequest?.refetch === refetchTheater;
-  const [theaterSaveError, setTheaterSaveError] = useState<string | null>(null);
-  const theaterWrite = useRef<boolean>(false);
-  useEffect(() => () => { theaterWrite.current = false; }, [refetchTheater]);
+  const deviceItem = (d: UiDevice, current: PageData): Item => {
+    const schedule = (
+      <ScheduleSection device={d} page={current} schedules={schedulesFor(current, d.name)} allDevices={controllable} onSchedulesChange={page.refetch}
+        autoOff={current.auto_off.find((a) => a.name === d.name)} waiting={page.isStale} />
+    );
+    const id = `device:${d.name}`;
+    if (d.kind === "ac") return { id, info: acTile(d.ac, current), body: <AcPanel ac={d.ac} page={current} onChanged={page.refetch} />, settings: () => schedule };
+    if (d.kind === "ir") return { id, info: irTile(d.ir, current), body: <IrPanel ir={d.ir} />, settings: () => schedule };
+    if (d.kind === "dehumidifier") return { id, info: dehumidifierTile(d.dehumidifier, current),
+      body: <DehumidifierPanel unit={d.dehumidifier} page={current} onChanged={page.refetch} />,
+      settings: () => <><DehumidifierSettings unit={d.dehumidifier} page={current} onChanged={page.refetch} history={history} />{schedule}</> };
+    return { id, info: sensorTile(d.sensor) };
+  };
 
-  const setTheaterFlag = useCallback(async (key: TheaterFlagKey, value: boolean) => {
-    if (theaterWrite.current) return;
-    theaterWrite.current = true;
-    setTheaterSavingRequest({ refetch: refetchTheater });
-    setTheaterSaveError(null);
-    try {
-      const saved = await send<{ flags?: Record<string, boolean> }>("POST", "theater/flags", { [key]: value });
-      if (saved?.flags?.[key] !== value) throw new Error("設備未確認設定，請重新整理後再試。");
-    } catch {
-      setTheaterSaveError("設定結果尚未確認，請確認目前設定後再試。");
-    } finally {
-      // Replace any poll that started before the write. Never roll back using an old inverse value.
-      await refetchTheater();
-      theaterWrite.current = false;
-      setTheaterSavingRequest(null);
-    }
-  }, [refetchTheater]);
+  // 燈照它的房間放進同一個房間；沒有房間的（全家）放最上面。
+  const lights = lighting.areas.map((area) => ({ room: area.room, item: {
+    id: `light:${area.id}`, info: lightTile(area, lighting), body: <LightPanel area={area} lighting={lighting} />,
+    settings: () => <LightSettings area={area} lighting={lighting} rooms={data?.rooms ?? []} member={member} />,
+  } satisfies Item }));
+  const wholeHome = lights.filter((l) => !l.room).map((l) => l.item);
+  const grouped = new Map<string, Item[]>();
+  if (data) for (const [room, devices] of roomGroups(controllable)) grouped.set(room, devices.map((d) => deviceItem(d, data)));
+  for (const { room, item } of lights) if (room) grouped.set(room, [...(grouped.get(room) ?? []), item]);
+  const order = [...(data?.rooms ?? []), ...[...grouped.keys()].filter((r) => r !== NO_ROOM && !data?.rooms.includes(r)), NO_ROOM];
+  const rooms = [...new Set(order)].filter((room) => grouped.has(room)).map((room) => ({ room, items: grouped.get(room) ?? [] }));
 
   // 跨所有感測器算共用 Y 範圍，各張圖視覺對齊。
-  const sensorDomains = computeSensorDomains(sensors.map((s) => sensorHistory(history, s.name)));
+  const domains = computeSensorDomains(sensors.map((s) => sensorHistory(history, s.name)));
+  const sensorItems = sensors.map((s): Item => {
+    const points = sensorHistory(history, s.name);
+    return { id: `sensor:${s.name}`, info: sensorTile(s), body: (
+      <InfoPanel title={s.name} sub={s.available ? undefined : "目前沒有讀數（Home Assistant 未回報）"}>
+        {points.length > 0 ? (
+          <SensorChart history={points} tempDomain={domains.tempDomain} humDomain={domains.humDomain}
+            co2Domain={points.some((p) => p.co2 != null) ? domains.co2Domain : null}
+            acSegments={acSegments(history, data, s.location)} dehumSegments={dehumidifierSegmentsAt(history, data, s.location)} />
+        ) : <p className="text-[14px] text-mute">等待 24h 資料累積...</p>}
+      </InfoPanel>
+    ) };
+  });
 
-  // 跨所有電腦算共用溫度 Y 範圍（round 到 5°C，±5 buffer）；沒有溫度資料時 30~90。
-  const tempDomain: [number, number] = (() => {
-    const temps: number[] = [];
-    for (const c of computers) {
-      for (const p of [...c.history, c.current]) {
-        const soc = validSocTemperature(p?.smc_temperature?.tcmb_c);
-        if (soc != null) temps.push(soc);
-        if (p?.cpu_temp_c != null) temps.push(p.cpu_temp_c);
-        if (p?.gpu_temp_c != null) temps.push(p.gpu_temp_c);
-      }
-    }
-    if (temps.length === 0) return [30, 90];
-    return [Math.floor(Math.min(...temps) / 5) * 5 - 5, Math.ceil(Math.max(...temps) / 5) * 5 + 5];
-  })();
-
-  return (
-    <div className="mx-auto max-w-6xl space-y-6">
-      <Suspense>
-        <DeviceScrollTarget onTarget={setExpandedDevice} />
-      </Suspense>
-
-      {/* ── 裝置控制：每個房間一個標題（附那個房間的溫濕度與有沒有人），下面是設備方塊，點了才展開控制 ── */}
-      <section className="space-y-5">
-        <PageHeader title="裝置" actions={canOrderRooms && !orderingRooms ? (
-          <button type="button" onClick={() => setOrderingRooms(true)}
-            className="inline-flex h-[38px] items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-[13px] font-medium text-soft transition-colors hover:bg-elevated">
-            <ArrowUpDown className="h-4 w-4" />房間順序
-          </button>
-        ) : undefined} />
-        {orderingRooms && data && (
-          <RoomOrderEditor rooms={data.rooms} onSaved={page.refetch} onClose={() => setOrderingRooms(false)} />
-        )}
-        {/* 正常時不顯示「幾秒前更新」，只在讀不到或資料過時才說。 */}
-        {(!data || page.error) && (
-          <p className="px-1 text-xs text-mute">{data ? `${ago(data.generated_at)}更新 · 資料可能過時，重試中` : page.loading ? "載入中…" : "暫時無法讀取裝置"}</p>
-        )}
-
-        {roomGroups(controllable).map(([location, devs]) => {
-          const summary = roomSummary(location);
-          return (
-            <div key={location} className="space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-1">
-                <h3 className="text-[19px] font-semibold tracking-tight text-foreground">{location}</h3>
-                {summary.length > 0 && (
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {summary.map(({ key, text, Icon, tone }) => (
-                      <span key={key} className="num flex items-center gap-1 rounded-full bg-surface px-2.5 py-1 text-[12px] font-medium text-soft shadow-[0_1px_4px_-2px_rgba(31,36,43,0.2)]">
-                        <Icon className="h-3.5 w-3.5" strokeWidth={2} style={{ color: tone }} />{text}
-                      </span>
-                    ))}
-                  </div>
-                )}
-              </div>
-              <DeviceTiles devices={devs} page={data} onChanged={page.refetch} history={history} allDevices={controllable}
-                waiting={page.isStale} expanded={expandedDevice} onSelect={setExpandedDevice}
-                panelActions={(device) => {
-                  const pinned = pin.isDevicePinned(device.name);
-                  const canPin = pinned || pin.canPinMore;
-                  return (
-                    <>
-                      {!canPin && <span className="text-[11px] text-mute">首頁已釘滿</span>}
-                      <PinButton pinned={pinned} disabled={!canPin} onClick={() => pin.togglePinDevice(device.name)}
-                        title={pinned ? "已釘選至首頁" : canPin ? "釘選至首頁" : `已達上限 ${pin.MAX_PINNED_DEVICES} 個`} />
-                    </>
-                  );
-                }} />
-            </div>
-          );
-        })}
-      </section>
-
-      <HomeAssistantPanel data={presence} error={page.error} loading={page.loading} updatedAt={page.updatedAt} isStale={page.isStale} refetch={page.refetch} />
-
-      {/* ── 環境感測：每個感測器一個小方塊（當下讀數），點了才展開 24 小時圖與釘選 ── */}
-      <section className="space-y-3">
-        <h2 className="flex items-center gap-2 pt-2 text-sm font-semibold text-mute">
-          <Activity className="h-4 w-4" strokeWidth={2} />
-          環境感測
-        </h2>
-        {sensors.length > 0 ? (
-          <TileGrid items={sensors} keyOf={(s) => s.name} expanded={expandedSensor} cols={[2, 4]}
-            renderTile={(s, active) => {
-              const extra = s.humidity != null ? `${s.humidity}%` : "";
-              return (
-                <CompactTile icon={KIND_ICON.sensor} tone={s.available ? "temp" : "unknown"} lit={s.available} title={s.name || s.location}
-                  value={s.available && s.temperature != null ? `${s.temperature}°` : null} text={s.available ? extra : "沒有讀數"}
-                  note={s.available && s.co2 != null ? <span className="num text-mute">CO₂ {s.co2} ppm</span> : null}
-                  onClick={() => setExpandedSensor(active ? null : s.name)} active={active} dataKey={`sensor:${s.name}`}
-                  badge={pin.isSensorPinned(s.name) ? <TileBadge icon={Pin} alert={false} /> : null} />
-              );
-            }}
-            renderPanel={(s) => {
-              const points = sensorHistory(history, s.name);
-              const pinned = pin.isSensorPinned(s.name);
-              return (
-                <div className={PANEL_BASE}>
-                  <PanelHeader icon={KIND_ICON.sensor} tone={s.available ? "temp" : "unknown"} title={s.name || s.location}
-                    value={s.available && s.temperature != null ? `${s.temperature}°` : null}
-                    text={s.available ? [s.humidity != null ? `${s.humidity}%` : null, s.co2 != null ? `CO₂ ${s.co2} ppm` : null].filter(Boolean).join(" · ") : "沒有讀數"}
-                    actions={<PinButton pinned={pinned} onClick={() => pin.setPinnedSensor(pinned ? null : s.name)}
-                      title={pinned ? "已釘選至首頁" : "釘選至首頁（只能一個）"} />}
-                    onClose={() => setExpandedSensor(null)} />
-                  {!s.available && <p className="px-1 text-xs text-mute">目前沒有讀數（Home Assistant 未回報）</p>}
-                  {points.length > 0 ? (
-                    <SensorChart
-                      history={points}
-                      tempDomain={sensorDomains.tempDomain}
-                      humDomain={sensorDomains.humDomain}
-                      co2Domain={points.some((p) => p.co2 != null) ? sensorDomains.co2Domain : null}
-                      acSegments={acSegments(history, data, s.location)}
-                      dehumSegments={dehumidifierSegmentsAt(history, data, s.location)}
-                    />
-                  ) : (
-                    <p className="px-1 text-xs text-mute">等待 24h 資料累積...</p>
-                  )}
-                </div>
-              );
-            }} />
-        ) : page.loading ? (
-          <p className="px-1 text-sm text-mute">載入中...</p>
+  // 劇院掛在哪由 agent_id 決定：對得上某台電腦就在那台的卡片裡，否則自己一塊。讀不到又沒有上次資料時仍要出現，寫明原因。
+  const summary = theater.summary;
+  const theaterAlone = data?.theater !== false && (summary ? !computers.some((c) => c.hostname === summary.agent_id) : theater.offline);
+  const automations = automationsOf(data);
+  const automationItems: Item[] = [
+    ...(data?.automations === null ? [] : [{ id: "automations", info: automationTile(automations, !!page.error), body: (
+      <InfoPanel title="家庭自動化">
+        <AutomationCard data={automations} failed={!!page.error} refreshing={page.loading} onRefresh={page.refetch} />
+      </InfoPanel>
+    ) }]),
+    ...(theaterAlone ? [{ id: "theater", info: theaterTile(summary, theater.offline || theater.stale), body: (
+      <InfoPanel title="劇院連動">
+        {summary ? (
+          <TheaterSection summary={summary} offline={theater.offline} refreshing={theater.loading} saving={theater.saving} stale={theater.stale}
+            saveError={theater.saveError} standalone onRefresh={theater.refetch} onFlagChange={theater.setFlag} />
         ) : (
-          <p className="px-1 text-sm text-mute">未偵測到感測器</p>
-        )}
-      </section>
-
-      {/* ── 自動化：在背景依規則自己動作的東西（HA 的自動化、劇院連動）都在這裡，平常各收成一行摘要 ──
-          HA 那一行一直顯示。劇院的規則不變：
-          有 summary 且 agent_id 對不上任何一台 PC（走 HA 中繼，或 PC agent 已移除）→ 獨立一行。
-          完全讀不到又沒有快取 → 仍然出現這一行，只是內容換成錯誤訊息：靜靜不渲染會讓
-          「中繼壞掉」跟「這個家沒有劇院」長得一模一樣，那正是 v1.58.1 查了很久的症狀。
-          收起來時有狀況要看得出來：摘要變紅、圖示變紅。 */}
-      <section className="space-y-3">
-        <h2 className="flex items-center gap-2 pt-2 text-sm font-semibold text-mute">
-          <Zap className="h-4 w-4" strokeWidth={2} />
-          自動化
-        </h2>
-        <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2">
-          <ExpandRow icon={House} {...automationSummary}>
-            <Card>
-              <AutomationCard data={automations} failed={!!page.error} refreshing={page.loading} onRefresh={page.refetch} />
-            </Card>
-          </ExpandRow>
-          {(theater ? !computers.some((c) => c.hostname === theater.agent_id) : theaterOffline) && (
-            <ExpandRow icon={Clapperboard} {...theaterSummary(theater, theaterOffline || theaterStale)}>
-              <Card>
-                {theater ? (
-                  <TheaterSection
-                    summary={theater}
-                    offline={theaterOffline}
-                    refreshing={theaterRefreshing}
-                    saving={theaterSaving}
-                    stale={theaterStale}
-                    saveError={theaterSaveError}
-                    standalone
-                    onRefresh={refetchTheater}
-                    onFlagChange={setTheaterFlag}
-                  />
-                ) : (
-                  <div className="space-y-2.5">
-                    <p role="alert" className="px-1 text-xs text-amber-500">
-                      劇院狀態讀取失敗，控制暫停。設備本身不受影響。
-                    </p>
-                    <button
-                      type="button"
-                      onClick={refetchTheater}
-                      disabled={theaterRefreshing}
-                      className="flex items-center gap-1.5 rounded-[10px] bg-elevated/40 px-3 py-1.5 text-[13px] text-foreground transition-colors hover:bg-elevated/60 disabled:opacity-40"
-                    >
-                      <RefreshCw className={`h-3.5 w-3.5 ${theaterRefreshing ? "animate-spin" : ""}`} strokeWidth={1.8} />
-                      重新整理
-                    </button>
-                  </div>
-                )}
-              </Card>
-            </ExpandRow>
-          )}
-        </div>
-      </section>
-
-      {/* ── 電腦：每台一行摘要，點了展開原本的卡（圖表、劇院） ── */}
-      <section className="space-y-3">
-        <h2 className="flex items-center gap-2 pt-2 text-sm font-semibold text-mute">
-          <Cpu className="h-4 w-4" strokeWidth={2} />
-          電腦
-        </h2>
-        {computers.length === 0 ? (
-          <p className="px-1 text-sm text-mute">目前沒有電腦在線（agent 啟動後會自動出現）</p>
-        ) : (
-          <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2">
-            {computers.map((c) => (
-              <ExpandRow key={c.ip} icon={Cpu} {...computerSummary(c)}>
-                <ComputerCard
-                  pc={c}
-                  tempDomain={tempDomain}
-                  theater={theater && theater.agent_id === c.hostname ? theater : undefined}
-                  theaterOffline={theaterOffline}
-                  theaterRefreshing={theaterRefreshing}
-                  theaterSaving={theaterSaving}
-                  theaterStale={theaterStale}
-                  theaterSaveError={theaterSaveError}
-                  onTheaterRefresh={refetchTheater}
-                  onTheaterFlagChange={setTheaterFlag}
-                />
-              </ExpandRow>
-            ))}
+          <div className="space-y-3">
+            <p role="alert" className="text-[14px] text-warm">劇院狀態讀取失敗，控制暫停。設備本身不受影響。</p>
+            <button type="button" onClick={() => void theater.refetch()} disabled={theater.loading}
+              className="flex items-center gap-1.5 rounded-full bg-elevated px-3.5 py-2 text-[14px] disabled:opacity-40">
+              <RefreshCw className={`h-4 w-4 ${theater.loading ? "animate-spin" : ""}`} />重新整理
+            </button>
           </div>
         )}
-      </section>
+      </InfoPanel>
+    ) }] : []),
+  ];
+
+  const tempDomain = computerTemperatures(computers);
+  const computerItems = computers.map((c): Item => ({ id: `computer:${c.ip}`, info: computerTile(c), body: (
+    <InfoPanel title={c.hostname || c.ip} bare>
+      <ComputerCard pc={c} tempDomain={tempDomain} theater={summary && summary.agent_id === c.hostname ? summary : undefined}
+        theaterOffline={theater.offline} theaterRefreshing={theater.loading} theaterSaving={theater.saving} theaterStale={theater.stale}
+        theaterSaveError={theater.saveError} onTheaterRefresh={theater.refetch} onTheaterFlagChange={theater.setFlag} />
+    </InfoPanel>
+  ) }));
+
+  const items = [...wholeHome, ...rooms.flatMap((r) => r.items), ...sensorItems, ...automationItems, ...computerItems];
+  const opened = open && items.find((i) => i.id === open.id);
+  const panel: OpenPanel | null = open && opened?.body ? { id: opened.id, from: open.from, face: opened.info, tint: TINT, body: opened.body, settings: opened.settings } : null;
+  const tiles = (list: Item[]) => (
+    <Tiles>
+      {list.map((i) => (
+        <Tile key={i.id} id={i.id} info={i.info} hidden={hidden === i.id}
+          onOpen={(id, from) => { setOpen({ id, from }); setHidden(id); }} />
+      ))}
+    </Tiles>
+  );
+
+  return (
+    <PageFrame title="裝置" menu={member && (data?.rooms.length ?? 0) > 1 ? [{ label: "房間順序", onSelect: () => setOrderingRooms(true) }] : undefined}>
+      {!data && <p role="status" className="mb-5 px-1 text-[14px] text-mute">{page.loading ? "載入中…" : "暫時無法讀取裝置"}</p>}
+
+      {member && data?.zone_editor && data.theater && <Cameras />}
+
+      {wholeHome.length > 0 && <div className="mb-8">{tiles(wholeHome)}</div>}
+
+      {rooms.map(({ room, items: list }) => (
+        <Section key={room} title={room} aside={<RoomNow sensor={sensors.find((s) => s.location === room && s.available)}
+          occupied={presenceFresh ? occupancy(observations, room) : null} />}>
+          {tiles(list)}
+        </Section>
+      ))}
+      {data && rooms.length === 0 && wholeHome.length === 0 && <p className="mb-8 px-1 text-[14px] text-mute">這一戶還沒有設備。</p>}
+
+      {member && data?.presence && (
+        <Section title="空間感測">
+          {observations.length > 0 ? (
+            <Tiles>{observations.map((o) => <Reading key={o.id} info={observationTile(o, presenceFresh)} />)}</Tiles>
+          ) : (
+            <p className="px-1 text-[14px] text-mute">
+              {presenceFresh ? "請在 Home Assistant 的 Home Butler 設定選取要同步的感測器。" : "連接家庭中樞後，可在這裡查看各區域是否有人與目前亮度。"}
+            </p>
+          )}
+        </Section>
+      )}
+
+      {sensorItems.length > 0 && <Section title="環境感測">{tiles(sensorItems)}</Section>}
+      {data && automationItems.length > 0 && <Section title="自動化">{tiles(automationItems)}</Section>}
+      {computerItems.length > 0 && <Section title="電腦">{tiles(computerItems)}</Section>}
+
+      <PanelHost panel={panel} onClose={() => setOpen(null)} onClosed={() => setHidden(null)} />
+      <RoomOrderEditor open={orderingRooms} rooms={data?.rooms ?? []} onSaved={page.refetch} onClose={() => setOrderingRooms(false)} />
+    </PageFrame>
+  );
+}
+
+/** A slow clock: presence turns unknown by itself once Home Assistant has been quiet for too long. */
+function useNow(active: boolean): number {
+  const [now, setNow] = useState(0);
+  useEffect(() => {
+    if (!active) return;
+    const tick = () => setNow(Date.now());
+    const timer = setInterval(tick, 5_000);
+    document.addEventListener("visibilitychange", tick);
+    return () => { clearInterval(timer); document.removeEventListener("visibilitychange", tick); };
+  }, [active]);
+  return now;
+}
+
+/** true 有人、false 沒人、null 不知道。 */
+function occupancy(observations: { kind: string; area?: string | null; available: boolean; value: unknown }[], room: string): boolean | null {
+  const here = observations.filter((o) => o.kind === "occupancy" && o.area === room && o.available);
+  if (here.some((o) => o.value === true)) return true;
+  return here.length > 0 && here.every((o) => o.value === false) ? false : null;
+}
+
+/** 跨所有電腦共用的溫度 Y 範圍（取到 5°C，上下各留 5）；沒有溫度資料時 30~90。 */
+function computerTemperatures(computers: ComputerPC[]): [number, number] {
+  const temps = computers.flatMap((c) => [...c.history, c.current].flatMap((p) => [validSocTemperature(p?.smc_temperature?.tcmb_c), p?.cpu_temp_c, p?.gpu_temp_c]))
+    .filter((t): t is number => t != null);
+  if (temps.length === 0) return [30, 90];
+  return [Math.floor(Math.min(...temps) / 5) * 5 - 5, Math.ceil(Math.max(...temps) / 5) * 5 + 5];
+}
+
+function Section({ title, aside, children }: { title: string; aside?: ReactNode; children: ReactNode }) {
+  return (
+    <section className="mb-8" aria-label={title}>
+      <div className="mb-3 flex items-center justify-between gap-3 px-1">
+        <h2 className="truncate text-[21px] font-bold">{title}</h2>
+        {aside}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+const Tiles = ({ children }: { children: ReactNode }) => <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">{children}</div>;
+
+/** A reading with nothing behind it: looks like a tile, is not a button. */
+function Reading({ info }: { info: TileInfo }) {
+  return (
+    <div className={`flex min-h-[72px] min-w-0 items-center rounded-[22px] ${info.on ? "bg-white shadow-[0_6px_18px_-10px_rgba(40,45,40,0.35)]" : "bg-[#E7E4DC]"}`}>
+      <TileFace {...info} />
     </div>
   );
 }
 
-type RowSummary = { tone: TileTone; lit: boolean; title: string; text: ReactNode; note?: ReactNode; badge?: ReactNode };
-const problem = (text: string) => <span className="text-warm">{text}</span>;
-
-function automationRow(data: HaAutomationLog | null, failed: boolean): RowSummary {
-  const { notice, runs } = automationView(data);
-  const base = { title: "Home Assistant 自動化" };
-  if (!data) return { ...base, tone: failed ? "warm" : "unknown", lit: failed, text: failed ? problem("讀取失敗") : "讀取中…" };
-  if (notice === "unconfigured") return { ...base, tone: "off", lit: false, text: "後端尚未設定" };
-  if (notice === "not_shared") return { ...base, tone: "off", lit: false, text: "還沒開啟分享" };
-  const last = runs[0] ? `最近：${automationTimeLabel(runs[0].at)} ${runs[0].name}` : "還沒有執行記錄";
-  if (notice === "offline" || failed) return { ...base, tone: "warm", lit: true, text: problem(notice === "offline" ? "連不上 Home Assistant" : "顯示上次資料"), note: <span className="text-mute">{last}</span>,
-    badge: <TileBadge icon={AlertTriangle} alert /> };
-  return { ...base, tone: "fresh", lit: true, text: last };
+function RoomNow({ sensor, occupied }: { sensor?: { temperature?: number; humidity?: number }; occupied: boolean | null }) {
+  return (
+    <div className="flex shrink-0 items-center gap-3">
+      {sensor?.temperature !== undefined && <Pill icon={Thermometer} hue="orange">{sensor.temperature.toFixed(1)}°</Pill>}
+      {sensor?.humidity !== undefined && <Pill icon={Droplets} hue="teal">{Math.round(sensor.humidity)}%</Pill>}
+      {occupied !== null && <Pill icon={UserRound} hue={occupied ? "green" : "gray"}>{occupied ? "有人" : "沒人"}</Pill>}
+    </div>
+  );
 }
 
-function theaterSummary(summary: TheaterSummary | null, unreachable: boolean): RowSummary {
-  const base = { title: "劇院連動" };
-  if (!summary) return { ...base, tone: "warm", lit: true, text: problem("讀取失敗，控制暫停"), badge: <TileBadge icon={AlertTriangle} alert /> };
-  const on = Object.values(summary.flags ?? {}).filter(Boolean).length;
-  const total = Object.keys(summary.flags ?? {}).length;
-  const tv = THEATER_TV_STATE_LABELS[summary.monitor?.last_tv_state ?? ""];
-  const text = [`${on}/${total} 項開啟`, tv ? `電視${tv}` : null].filter(Boolean).join(" · ");
-  const health = summary.health;
-  const trouble = unreachable ? "離線，顯示上次資料"
-    : health?.flags_error ? "設定檔讀取異常"
-    : Object.values(summary.devices ?? {}).some((d) => d?.stale || d?.error) ? "部分設備狀態未更新"
-    : health?.appletv?.stale ? "Apple TV 監控沒有心跳"
-    : health?.update?.status && !["updated", "up_to_date", "pending"].includes(health.update.status) ? "自動更新需要留意"
-    : null;
-  if (trouble) return { ...base, tone: "warm", lit: true, text: problem(trouble), note: <span className="text-mute">{text}</span>, badge: <TileBadge icon={AlertTriangle} alert /> };
-  return { ...base, tone: on > 0 ? "fresh" : "off", lit: on > 0, text };
+function Pill({ icon: Icon, hue, children }: { icon: LucideIcon; hue: Hue; children: ReactNode }) {
+  return <span className="num flex items-center gap-1 text-[14px] font-medium text-soft"><Icon className="h-4 w-4" style={{ color: C[hue] }} strokeWidth={2.2} />{children}</span>;
 }
 
-function computerSummary(pc: ComputerPC): RowSummary {
-  const title = pc.hostname || pc.ip;
-  if (!pc.online) return { title, tone: "warm", lit: true, text: problem(`離線 · ${relativeFromHeartbeat(pc.last_heartbeat_at)}`), badge: <TileBadge icon={AlertTriangle} alert /> };
-  const soc = validSocTemperature(pc.current?.smc_temperature?.tcmb_c);
-  const temp = soc ?? pc.current?.cpu_temp_c ?? null;
-  const parts = [pc.current?.cpu_pct != null ? `CPU ${Math.round(pc.current.cpu_pct)}%` : null, temp != null ? `${Math.round(temp)}°C` : null].filter(Boolean).join(" · ");
-  // 背景服務停了或暫停：收合的方塊上就要看得到，不必點開卡片。
-  const watchdogs = watchdogSummary(watchdogViews(pc.current?.watchdogs, pc.online) ?? []);
-  if (watchdogs && watchdogs.state !== "ok") {
-    return { title, tone: "amber", lit: true, text: <span className="text-amber">{watchdogs.text.replace(/^背景服務：/, "")}</span>, note: <span className="text-mute">{parts}</span> };
-  }
-  const level = pc.current?.memory_pressure?.level;
-  if (level === "warning" || level === "critical") {
-    return { title, tone: "amber", lit: true, text: <span className="text-amber">記憶體壓力{memoryPressureDisplay(level).label}</span>, note: <span className="text-mute">{parts}</span> };
-  }
-  return { title, tone: "fresh", lit: true, text: parts || "在線" };
+/** 只看的內容：深色面板裡一張可捲的淺色卡。bare＝內容自己有卡片外框。 */
+function InfoPanel({ title, sub, bare, children }: { title: string; sub?: string; bare?: boolean; children: ReactNode }) {
+  return (
+    <>
+      <PanelTitle title={title} sub={sub} />
+      <div data-control className={`mt-5 min-h-0 w-full overflow-y-auto rounded-[24px] text-foreground ${bare ? "" : "bg-white p-4"}`}>{children}</div>
+    </>
+  );
 }

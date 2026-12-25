@@ -2,10 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Cctv } from "lucide-react";
-import { PanelTitle } from "@/components/ui/panel";
+import { PanelHost, PanelTitle } from "@/components/ui/panel";
 import { Group, Row } from "@/components/ui/sheet";
 import type { Rect, TileInfo } from "@/components/ui/tile";
-import { useCameraFeed, type Shot } from "@/hooks/use-cameras";
+import { TINT } from "@/components/devices/control";
+import { useCameraFeed, useCameras, useCameraShots, type Shot } from "@/hooks/use-cameras";
 import { ago } from "@/lib/api";
 import type { CameraInfo } from "@/lib/camera-view";
 
@@ -36,7 +37,7 @@ function useOnScreen(ref: React.RefObject<HTMLElement | null>): boolean {
 
 type Put = (camera: string, url: string) => void;
 
-export const cameraFace = (camera: CameraInfo): TileInfo => ({ icon: Cctv, hue: "gray", on: true, title: camera.name, text: "監視器" });
+const cameraFace = (camera: CameraInfo): TileInfo => ({ icon: Cctv, hue: "gray", on: true, title: camera.name, text: "監視器" });
 
 /** Not next/image: the pictures are blob URLs in this tab's memory and must never reach an optimiser. */
 function Picture({ shot, name, dim, contain }: { shot: Shot; name: string; dim: boolean; contain?: boolean }) {
@@ -47,7 +48,7 @@ function Picture({ shot, name, dim, contain }: { shot: Shot; name: string; dim: 
   );
 }
 
-export function CameraRow({ cameras, failed, shots, put, paused, hidden, onOpen }: {
+function CameraRow({ cameras, failed, shots, put, paused, hidden, onOpen }: {
   cameras: CameraInfo[] | null; failed: boolean; shots: Record<string, Shot>; put: Put;
   /** 有一台點開著：其他的先停。 */ paused: boolean; hidden: string | null; onOpen: (camera: CameraInfo, from: Rect) => void;
 }) {
@@ -87,7 +88,7 @@ function CameraTile({ camera, shot, put, paused, hidden, onOpen }: {
   );
 }
 
-export function CameraPanel({ camera, shot, put }: { camera: CameraInfo; shot?: Shot; put: Put }) {
+function CameraPanel({ camera, shot, put }: { camera: CameraInfo; shot?: Shot; put: Put }) {
   const failed = useCameraFeed(camera.id, "large", true, put);
   const now = useNow(true);
   // 連續畫面正常時不顯示時間；停住了才說這是多久以前的。
@@ -105,11 +106,30 @@ export function CameraPanel({ camera, shot, put }: { camera: CameraInfo; shot?: 
   );
 }
 
-export function CameraSettings({ camera }: { camera: CameraInfo }) {
+function CameraSettings({ camera }: { camera: CameraInfo }) {
   return (
     <Group>
       <Row label="編輯偵測區域" chevron
         onClick={() => window.open(`/api/zone-editor/enter?camera=${encodeURIComponent(camera.id)}`, "_blank", "noopener")} />
     </Group>
+  );
+}
+
+/** 裝置頁最上面的監視器列，自己管連線、畫面與放大的面板；從頁面拿掉時畫面跟著丟掉。只在成員看得到時才掛上。 */
+export function Cameras() {
+  const { cameras, failed } = useCameras();
+  const { shots, put } = useCameraShots();
+  const [open, setOpen] = useState<{ camera: CameraInfo; from: Rect } | null>(null);
+  const [hidden, setHidden] = useState<string | null>(null);
+  return (
+    <>
+      <CameraRow cameras={cameras} failed={failed} shots={shots} put={put} paused={open !== null} hidden={hidden}
+        onOpen={(camera, from) => { setOpen({ camera, from }); setHidden(camera.id); }} />
+      <PanelHost onClose={() => setOpen(null)} onClosed={() => setHidden(null)} panel={open && {
+        id: open.camera.id, from: open.from, face: cameraFace(open.camera), tint: TINT, wide: true,
+        body: <CameraPanel camera={open.camera} shot={shots[open.camera.id]} put={put} />,
+        settings: () => <CameraSettings camera={open.camera} />,
+      }} />
+    </>
   );
 }
