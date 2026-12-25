@@ -19,7 +19,8 @@ function useViewport() {
 }
 
 export interface OpenPanel { id: string; from: Rect; face: TileInfo; body: ReactNode; settings?: (close: () => void) => ReactNode; tint: string;
-  /** 畫面類的面板（監視器）在電腦上用寬一點的尺寸。 */ wide?: boolean }
+  /** 畫面類的面板（監視器）在電腦上用寬一點的尺寸。 */ wide?: boolean;
+  /** 不是從方塊、而是從沒有底色的小按鈕展開時，那顆按鈕的樣子。 */ cover?: ReactNode }
 
 export function PanelHost({ panel, onClose, onClosed }: { panel: OpenPanel | null; onClose: () => void; onClosed: () => void }) {
   return <AnimatePresence onExitComplete={onClosed}>{panel && <Panel key={panel.id} panel={panel} onClose={onClose} />}</AnimatePresence>;
@@ -37,6 +38,7 @@ function Panel({ panel, onClose }: { panel: OpenPanel; onClose: () => void }) {
   const height = phone ? h : Math.min(panel.wide ? width * 0.5625 + 170 : 740, h - 64);
   const to = { left: (w - width) / 2, top: (h - height) / 2, width, height, borderRadius: phone ? 0 : 40 };
   const from = { ...panel.from, borderRadius: 22 };
+  const [opening, closing] = panel.cover ? ["rgba(255,255,255,0)", "rgba(255,255,255,0)"] : ["rgba(255,255,255,1)", panel.face.on ? "rgba(255,255,255,1)" : "rgba(231,228,220,1)"];
   const move = reduce ? { duration: 0 } : SPRING;
 
   useOverlay(present, () => { if (settings) setSettings(false); else onClose(); });
@@ -53,9 +55,9 @@ function Panel({ panel, onClose }: { panel: OpenPanel; onClose: () => void }) {
       <motion.div className="absolute inset-0" style={{ background: "rgba(38,42,44,0.42)", backdropFilter: "blur(14px)", WebkitBackdropFilter: "blur(14px)" }}
         initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: STATUS_FADE, ease: "easeInOut" }} />
       <motion.div data-panel className="absolute overflow-hidden text-white shadow-[0_30px_80px_-20px_rgba(0,0,0,0.5)]"
-        initial={{ ...from, backgroundColor: "rgba(255,255,255,1)" }}
+        initial={{ ...from, backgroundColor: opening }}
         animate={{ ...to, backgroundColor: "rgba(62,68,72,0.86)" }}
-        exit={{ ...from, backgroundColor: panel.face.on ? "rgba(255,255,255,1)" : "rgba(231,228,220,1)" }}
+        exit={{ ...from, backgroundColor: closing }}
         transition={{ ...move, backgroundColor: { duration: 0.24 } }}>
         <motion.div className="absolute inset-0" style={{ background: panel.tint }}
           initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }}>
@@ -63,7 +65,7 @@ function Panel({ panel, onClose }: { panel: OpenPanel; onClose: () => void }) {
         </motion.div>
         <motion.div className="absolute left-0 top-0 flex items-center text-left" style={{ width: panel.from.width, height: panel.from.height }}
           initial={{ opacity: 1 }} animate={{ opacity: 0 }} exit={{ opacity: 1 }} transition={{ duration: 0.16 }}>
-          <TileFace {...panel.face} />
+          {panel.cover ?? <TileFace {...panel.face} />}
         </motion.div>
         <motion.div className="absolute flex flex-col items-center px-6"
           style={{ width, height, left: "50%", marginLeft: -width / 2, top: 0, paddingTop: phone ? 48 : 36, paddingBottom: phone ? 44 : 28 }}
