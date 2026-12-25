@@ -2,25 +2,22 @@
 
 import { useRef, useState } from "react";
 import { CalendarDays, Check, ChevronDown, Globe, Info, ListTodo, Lock, Package, Repeat } from "lucide-react";
+import { DateRow, dateOf, dayLabel, fitDay, moveRule, nextDay, RepeatFields, RepeatRow, type Rule, ruleLabel, TimeRow } from "./repeat";
 import { C, DetailSheet, Group, Row, Toggle } from "./ui";
 
-const DAY = 86_400_000;
-function dayLabel(offset: number): string {
-  if (offset === 0) return "今天";
-  if (offset === 1) return "明天";
-  if (offset === -1) return "昨天";
-  const d = new Date(Date.now() + offset * DAY);
-  return `${d.getMonth() + 1}/${d.getDate()} 週${"日一二三四五六"[d.getDay()]}`;
-}
-
-interface Item { id: number; title: string; day: number; time?: string; open?: boolean; qty?: string; notion?: boolean; repeat?: boolean }
+interface Item { id: number; title: string; day: number; time?: string; end?: string; open?: boolean; qty?: string; notion?: boolean; rule?: number; repeat?: Rule | null }
+/** 一條重複規則；day 是下一次的日期，改了就連清單上那一筆一起改。 */
+interface Series { id: number; title: string; day: number; time?: string; end?: string; open?: boolean; rule: Rule }
 
 const TODOS: Item[] = [
   { id: 1, title: "清洗冷氣濾網", day: -1, time: "19:00" },
-  { id: 2, title: "倒垃圾", day: 0, time: "20:00", open: true, repeat: true },
-  { id: 3, title: "家長會", day: 1, time: "14:00–16:00" },
+  { id: 2, title: "倒垃圾", day: 0, time: "20:00", open: true, rule: 1 },
+  { id: 3, title: "家長會", day: 1, time: "14:00", end: "16:00" },
   { id: 4, title: "購買洗衣精", day: 2, open: true },
   { id: 5, title: "行事曆範例", day: 3, notion: true },
+];
+const SERIES: Series[] = [
+  { id: 1, title: "倒垃圾", day: 0, time: "20:00", open: true, rule: { kind: "weekly", weekdays: [dateOf(0).getDay(), dateOf(3).getDay()], every: 3, monthDay: 1, until: null } },
 ];
 const FOODS: Item[] = [
   { id: 11, title: "鮮奶", day: -1, qty: "1 瓶" },
@@ -49,6 +46,8 @@ export function ListsMock({ tab, setTab, adding, setAdding }: { tab: "todo" | "f
   const [showDone, setShowDone] = useState(false);
   const [leaving, setLeaving] = useState<number | null>(null);
   const [edit, setEdit] = useState<Item | null>(null);
+  const [series, setSeries] = useState(SERIES);
+  const [rule, setRule] = useState<Series | null>(null);
   const [text, setText] = useState("");
   const [pick, setPick] = useState(0);
   const [open, setOpen] = useState(false);
@@ -59,9 +58,42 @@ export function ListsMock({ tab, setTab, adding, setAdding }: { tab: "todo" | "f
   const late = (t: "todo" | "food") => items[t].filter((i) => i.day < 0).length;
   const chips = todo ? [["今天", 0], ["明天", 1], ["週末", 2]] as const : [["3 天後", 3], ["1 週後", 7], ["1 個月後", 30]] as const;
 
+  /** 重複的待辦這一次結束後，接著出現的下一次。 */
+  function following(item: Item): Item[] {
+    const s = series.find((x) => x.id === item.rule);
+    const day = s ? nextDay(s.rule, item.day) : null;
+    return s && day !== null ? [{ id: item.id + 1000, title: s.title, day, time: s.time, end: s.end, open: s.open, rule: s.id }] : [];
+  }
+  function save() {
+    if (!edit || !edit.title.trim()) return;
+    const { repeat, ...item } = edit;
+    const id = item.id || Date.now();
+    if (repeat) setSeries((v) => [...v, { id, title: item.title, day: item.day, time: item.time, end: item.end, open: item.open, rule: repeat }]);
+    const next = { ...item, id, rule: repeat ? id : item.rule };
+    setItems((v) => ({ ...v, [tab]: [...v[tab].filter((i) => i.id !== id), next] }));
+    if (!item.id) { setText(""); setAdding(false); }
+    setEdit(null);
+  }
+  function saveRule() {
+    if (!rule || !rule.title.trim()) return;
+    setSeries((v) => v.map((s) => (s.id === rule.id ? rule : s)));
+    setItems((v) => ({ ...v, todo: v.todo.map((i) => (i.rule === rule.id ? { ...i, title: rule.title, day: rule.day, time: rule.time, end: rule.end, open: rule.open } : i)) }));
+    setRule(null); setEdit(null);
+  }
+  function openRule(id: number) {
+    const s = series.find((x) => x.id === id);
+    if (s) setRule({ ...s, day: items.todo.find((i) => i.rule === id)?.day ?? s.day });
+  }
+  function stopRule() {
+    if (!rule || !window.confirm(`停止重複「${rule.title}」？\n清單上這一次會留著。`)) return;
+    setSeries((v) => v.filter((s) => s.id !== rule.id));
+    setItems((v) => ({ ...v, todo: v.todo.map((i) => (i.rule === rule.id ? { ...i, rule: undefined } : i)) }));
+    setRule(null); setEdit(null);
+  }
   function finish(item: Item) {
     setLeaving(item.id);
-    setTimeout(() => { setItems((v) => ({ ...v, [tab]: v[tab].filter((i) => i.id !== item.id) })); setDone((v) => ({ ...v, [tab]: [item, ...v[tab]] })); setLeaving(null); }, 550);
+    setTimeout(() => {
+      setItems((v) => ({ ...v, [tab]: v[tab].filter((i) => i.id !== item.id).concat(following(item)) })); setDone((v) => ({ ...v, [tab]: [item, ...v[tab]] })); setLeaving(null); }, 550);
   }
   function add() {
     if (!text.trim()) { setAdding(false); return; }
@@ -85,7 +117,7 @@ export function ListsMock({ tab, setTab, adding, setAdding }: { tab: "todo" | "f
               <span className="h-[26px] w-[26px] shrink-0 rounded-full border-2 border-dashed border-line-strong" />
               <input ref={input} autoFocus value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) add(); if (e.key === "Escape") setAdding(false); }}
                 placeholder={todo ? "新的待辦" : "品名"} aria-label={todo ? "新的待辦" : "品名"} className="min-w-0 flex-1 bg-transparent text-[17px] placeholder:text-faint" style={{ caretColor: accent, outline: "none" }} />
-              <button type="button" aria-label="詳細" onClick={() => setEdit({ id: 0, title: text, day: chips[pick][1], open })} style={{ color: accent }}><Info className="h-6 w-6" /></button>
+              <button type="button" aria-label="詳細" onClick={() => setEdit({ id: 0, title: text, day: chips[pick][1], open: todo && open, qty: todo ? undefined : "1 個" })} style={{ color: accent }}><Info className="h-6 w-6" /></button>
             </div>
             <div className="mt-3 flex flex-wrap gap-2 pl-[38px]">
               {chips.map(([label], i) => <Chip key={label} on={pick === i} accent={accent} onClick={() => setPick(i)}>{label}</Chip>)}
@@ -109,8 +141,8 @@ export function ListsMock({ tab, setTab, adding, setAdding }: { tab: "todo" | "f
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[17px] leading-snug">{item.title}</span>
                     <span className="mt-0.5 flex items-center gap-1.5 text-[14px]" style={{ color: overdue ? C.red : "var(--color-mute)" }}>
-                      {todo ? <span className="num">{dayLabel(item.day)}{item.time ? ` ${item.time}` : ""}</span> : <span className="num">{dayLabel(item.day)}{overdue ? "過期" : "到期"}</span>}
-                      {item.repeat && <Repeat className="h-3.5 w-3.5 text-mute" />}
+                      {todo ? <span className="num">{dayLabel(item.day)}{item.time ? ` ${item.time}${item.end ? `–${item.end}` : ""}` : ""}</span> : <span className="num">{dayLabel(item.day)}{overdue ? "過期" : "到期"}</span>}
+                      {item.rule && <Repeat className="h-3.5 w-3.5 text-mute" />}
                       {item.notion && <span className="text-mute">Notion</span>}
                     </span>
                   </span>
@@ -133,25 +165,54 @@ export function ListsMock({ tab, setTab, adding, setAdding }: { tab: "todo" | "f
         ))}
       </div>
 
-      {todo && <div className="mt-8"><Group title="週期提醒"><Row label="倒垃圾" value="每天 20:00" chevron onClick={() => {}} /></Group></div>}
+      {todo && series.length > 0 && <div className="mt-8"><Group title="週期提醒">
+        {series.map((v) => <Row key={v.id} label={v.title} value={ruleLabel(v.rule, v.day, v.time, v.end)} chevron onClick={() => openRule(v.id)} />)}
+      </Group></div>}
 
-      <DetailSheet open={!!edit} title={edit?.id === 0 ? (todo ? "新的待辦" : "新的庫存") : (todo ? "待辦" : "庫存")} onCancel={() => setEdit(null)} onSave={() => setEdit(null)}>
+      <DetailSheet open={!!edit} title={edit?.id === 0 ? (todo ? "新的待辦" : "新的庫存") : edit?.rule ? "只改這一次" : (todo ? "待辦" : "庫存")} onCancel={() => { if (!rule) setEdit(null); }} onSave={save}>
         {edit && <>
-          <Group><input defaultValue={edit.title} aria-label="名稱" placeholder="名稱" className="h-[52px] bg-transparent text-[17px] font-semibold outline-none" style={{ width: "calc(100% - 2rem)" }} /></Group>
+          <NameField value={edit.title} onChange={(title) => setEdit({ ...edit, title })} />
           {todo ? <>
-            <Group><Row label="日期" value={dayLabel(edit.day)} chevron /><Row label="時間" value={edit.time ?? "不設"} chevron /><Row label="結束" value="不設" chevron /></Group>
-            <Group><PublicRow on={!!edit.open} /><Row label="燈光提醒" value="客廳燈" chevron />{edit.id === 0 && <Row label="重複" value="不重複" chevron />}</Group>
-          </> : <Group><Row label="數量" value={edit.qty ?? "1 個"} chevron /><Row label="到期日" value={dayLabel(edit.day)} chevron /></Group>}
-          {edit.id !== 0 && <Group><Row label={todo ? "刪除待辦" : "刪除"} tone="danger" onClick={() => { if (!window.confirm(`刪除「${edit.title}」？`)) return; setItems((v) => ({ ...v, [tab]: v[tab].filter((i) => i.id !== edit.id) })); setEdit(null); }} /></Group>}
+            <Group>
+              <DateRow label="日期" day={edit.day} onChange={(picked) => { const repeat = edit.repeat && moveRule(edit.repeat, picked); setEdit({ ...edit, day: fitDay(repeat, picked), repeat }); }} />
+              <TimeRow label="時間" time={edit.time} onChange={(time) => setEdit({ ...edit, time, end: time && edit.end })} />
+              {edit.time && <TimeRow label="結束" time={edit.end} onChange={(end) => setEdit({ ...edit, end })} />}
+              {edit.id === 0 && <RepeatRow rule={edit.repeat ?? null} day={edit.day} onChange={(repeat) => setEdit({ ...edit, day: fitDay(repeat, edit.day), repeat })} />}
+              {edit.rule && <SeriesRow series={series.find((v) => v.id === edit.rule)} onClick={() => openRule(edit.rule!)} />}
+            </Group>
+            <Group><PublicRow on={!!edit.open} onChange={(v) => setEdit({ ...edit, open: v })} />{edit.time && <Row label="燈光提醒" value="客廳燈" chevron />}</Group>
+          </> : <Group><Row label="數量" value={edit.qty ?? "1 個"} chevron /><DateRow label="到期日" day={edit.day} onChange={(day) => setEdit({ ...edit, day })} /></Group>}
+          {edit.id !== 0 && <Group><Row label={edit.rule ? "刪除這一次" : todo ? "刪除待辦" : "刪除"} tone="danger" onClick={() => { if (!window.confirm(`刪除「${edit.title}」？${edit.rule ? "\n下一次照常出現。" : ""}`)) return; setItems((v) => ({ ...v, [tab]: v[tab].filter((i) => i.id !== edit.id).concat(following(edit)) })); setEdit(null); }} /></Group>}
+        </>}
+      </DetailSheet>
+
+      <DetailSheet open={!!rule} title="週期提醒" onCancel={() => setRule(null)} onSave={saveRule}>
+        {rule && <>
+          <NameField value={rule.title} onChange={(title) => setRule({ ...rule, title })} />
+          <Group>
+            <DateRow label="下一次" day={rule.day} onChange={(picked) => { const next = moveRule(rule.rule, picked); setRule({ ...rule, day: fitDay(next, picked), rule: next }); }} />
+            <TimeRow label="時間" time={rule.time} onChange={(time) => setRule({ ...rule, time, end: time && rule.end })} />
+            {rule.time && <TimeRow label="結束" time={rule.end} onChange={(end) => setRule({ ...rule, end })} />}
+          </Group>
+          <Group><RepeatFields rule={rule.rule} day={rule.day} onChange={(v) => v && setRule({ ...rule, day: fitDay(v, rule.day), rule: v })} /></Group>
+          <Group><PublicRow on={!!rule.open} onChange={(open) => setRule({ ...rule, open })} />{rule.time && <Row label="燈光提醒" value="客廳燈" chevron />}</Group>
+          <Group><Row label="停止重複" tone="danger" onClick={stopRule} /></Group>
         </>}
       </DetailSheet>
     </div>
   );
 }
 
-function PublicRow({ on }: { on: boolean }) {
-  const [v, setV] = useState(on);
-  return <Row label="公開"><Toggle on={v} onChange={setV} label="公開" /></Row>;
+function NameField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  return <Group><input value={value} onChange={(e) => onChange(e.target.value)} aria-label="名稱" placeholder="名稱" className="h-[52px] bg-transparent text-[17px] font-semibold" style={{ width: "calc(100% - 2rem)", outline: "none" }} /></Group>;
+}
+
+function SeriesRow({ series, onClick }: { series?: Series; onClick: () => void }) {
+  return series ? <Row label="重複" value={ruleLabel(series.rule, series.day)} chevron onClick={onClick} /> : null;
+}
+
+function PublicRow({ on, onChange }: { on: boolean; onChange: (v: boolean) => void }) {
+  return <Row label="公開"><Toggle on={on} onChange={onChange} label="公開" /></Row>;
 }
 
 function Chip({ children, on, accent, onClick }: { children: React.ReactNode; on?: boolean; accent: string; onClick?: () => void }) {
