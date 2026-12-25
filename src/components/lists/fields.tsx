@@ -62,8 +62,8 @@ export function PickRow({ label, text, type, value, min, onChange, onClear }: { 
 export function DateRow({ label, day, onChange }: { label: string; day: string; onChange: (v: string) => void }) {
   return <PickRow label={label} type="date" text={day ? dayLabel(day) : "選日期"} value={day} onChange={onChange} />;
 }
-export function TimeRow({ label, time, onChange }: { label: string; time: string; onChange: (v: string) => void }) {
-  return <PickRow label={label} type="time" text={time || "不設"} value={time} onChange={onChange} onClear={time ? () => onChange("") : undefined} />;
+export function TimeRow({ label, time, empty = "不設", onChange }: { label: string; time: string; empty?: string; onChange: (v: string) => void }) {
+  return <PickRow label={label} type="time" text={time || empty} value={time} onChange={onChange} onClear={time ? () => onChange("") : undefined} />;
 }
 
 /** 結束：有時間才有結束時間；結束日期跨日才設，重複的待辦不給設（比開始早就是隔天）。 */

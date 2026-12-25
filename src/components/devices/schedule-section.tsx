@@ -18,8 +18,6 @@ interface Props {
   page: DevicesPage;
   /** 這台的排程（呼叫端已過濾）。 */
   schedules: Schedule[];
-  /** 所有裝置，表單需要各台的按鈕與選項。 */
-  allDevices: UiDevice[];
   onSchedulesChange: () => void;
   autoOff?: AutoOff;
   /** The page shows its last saved copy and a fresh one is on the way: schedules depend on the current
@@ -27,22 +25,19 @@ interface Props {
   waiting?: boolean;
 }
 
-export function ScheduleSection({ device, page, schedules, allDevices, onSchedulesChange, autoOff, waiting = false }: Props) {
-  const [showAdd, setShowAdd] = useState(false);
-  const [editId, setEditId] = useState<number | null>(null);
+export function ScheduleSection({ device, page, schedules, onSchedulesChange, autoOff, waiting = false }: Props) {
+  // 每次打開都換 key，表單才會從那一筆的內容重新開始；關閉後留著讓收合動畫跑完。
+  const [form, setForm] = useState<{ key: number; original: Schedule | null; open: boolean } | null>(null);
+  const edit = (original: Schedule | null) => setForm((f) => ({ key: (f?.key ?? 0) + 1, original, open: true }));
+  const close = () => setForm((f) => f && { ...f, open: false });
   const [deleting, setDeleting] = useState(false);
   const deleteInFlight = useRef(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
-  async function handleAdd(state: ScheduleFormState) {
-    await createSchedule(state);
-    setShowAdd(false);
-    onSchedulesChange();
-  }
-
-  async function handleEdit(original: Schedule, state: ScheduleFormState) {
-    await updateSchedule(original, state);
-    setEditId(null);
+  async function handleSubmit(state: ScheduleFormState) {
+    if (form?.original) await updateSchedule(form.original, state);
+    else await createSchedule(state);
+    close();
     onSchedulesChange();
   }
 
@@ -69,8 +64,6 @@ export function ScheduleSection({ device, page, schedules, allDevices, onSchedul
   }) : null;
   const attention = schedules.some(isAttention);
   const locked = deleting || waiting;
-  const form = (inner: React.ReactNode) => <div className="mb-6 min-w-0 rounded-[24px] bg-white p-4">{inner}</div>;
-  const editing = schedules.find((s) => s.id === editId);
   return (
     <>
       <Group title="排程" foot={attention
@@ -87,7 +80,7 @@ export function ScheduleSection({ device, page, schedules, allDevices, onSchedul
               </p>
             </div>
             {s.editable && (
-              <IconButton label="編輯" waiting={waiting} disabled={locked} onClick={() => { setShowAdd(false); setEditId(s.id); }}>
+              <IconButton label="編輯" waiting={waiting} disabled={locked} onClick={() => edit(s)}>
                 <Pencil className="h-[18px] w-[18px]" />
               </IconButton>
             )}
@@ -99,21 +92,17 @@ export function ScheduleSection({ device, page, schedules, allDevices, onSchedul
           </div>
         ))}
         <Row label={waiting ? "更新中…" : "新增排程"} tone="action"
-          onClick={locked ? undefined : () => { setEditId(null); setShowAdd(true); }} />
+          onClick={locked ? undefined : () => edit(null)} />
       </Group>
       {deleteError && <p role="alert" className="mb-6 px-4 text-[13px] text-warm">{deleteError}</p>}
 
-      {showAdd && form(
-        <ScheduleForm mode="add" devices={allDevices} options={page.options} lockedDevice={device.name}
-          onSubmit={handleAdd} onCancel={() => setShowAdd(false)} />,
-      )}
-      {editing && form(
-        <ScheduleForm key={editing.id} mode="edit" initial={toFormInitial(editing)} devices={allDevices} options={page.options}
-          lockedDevice={device.name} onSubmit={(state) => handleEdit(editing, state)} onCancel={() => setEditId(null)} />,
+      {form && (
+        <ScheduleForm key={form.key} title={form.original ? "排程" : "新的排程"} open={form.open} device={device} options={page.options}
+          initial={form.original ? toFormInitial(form.original) : undefined} onSubmit={handleSubmit} onCancel={close} />
       )}
 
       {autoOffInfo && (
-        <Group title="自動關機">
+        <Group>
           <div className="space-y-1 py-3">
             <p className="text-[15px] leading-relaxed">{autoOffInfo.text}</p>
             {autoOffInfo.warnings.map((warning) => (

@@ -60,7 +60,7 @@ export default function DevicesPage() {
 
   const deviceItem = (d: UiDevice, current: PageData): Item => {
     const schedule = (
-      <ScheduleSection device={d} page={current} schedules={schedulesFor(current, d.name)} allDevices={controllable} onSchedulesChange={page.refetch}
+      <ScheduleSection device={d} page={current} schedules={schedulesFor(current, d.name)} onSchedulesChange={page.refetch}
         autoOff={current.auto_off.find((a) => a.name === d.name)} waiting={page.isStale} />
     );
     const id = `device:${d.name}`;

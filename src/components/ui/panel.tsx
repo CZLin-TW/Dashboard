@@ -3,6 +3,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { AnimatePresence, motion, useIsPresent, useReducedMotion } from "motion/react";
 import { ChevronRight, ChevronsUpDown, Settings, type LucideIcon } from "lucide-react";
+import { useOverlay } from "@/hooks/use-overlay";
 import { SheetTitle, SPRING } from "./sheet";
 import { TileFace, type Rect, type TileInfo } from "./tile";
 
@@ -37,12 +38,7 @@ function Panel({ panel, onClose }: { panel: OpenPanel; onClose: () => void }) {
   const from = { ...panel.from, borderRadius: 22 };
   const move = reduce ? { duration: 0 } : SPRING;
 
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => { if (e.key === "Escape") { if (settings) setSettings(false); else onClose(); } };
-    document.addEventListener("keydown", key);
-    document.documentElement.style.overflow = "hidden";
-    return () => { document.removeEventListener("keydown", key); document.documentElement.style.overflow = ""; };
-  }, [settings, onClose]);
+  useOverlay(present, () => { if (settings) setSettings(false); else onClose(); });
 
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => { root.current?.focus({ preventScroll: true }); }, []);

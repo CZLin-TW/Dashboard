@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Check, ChevronRight, ChevronsUpDown, X } from "lucide-react";
+import { useOverlay } from "@/hooks/use-overlay";
 import { C } from "./tile";
 
 export const SPRING = { type: "spring", stiffness: 330, damping: 34, mass: 0.9 } as const;
@@ -64,20 +65,10 @@ export function Toggle({ on, onChange, label, disabled }: { on: boolean; onChang
   );
 }
 
-/** 可以疊兩層，全部關掉才放開背景的捲動。 */
-let openSheets = 0;
-
 export function DetailSheet({ open, title, onCancel, onSave, saveDisabled, children }: { open: boolean; title: string; onCancel: () => void; onSave?: () => void;
   saveDisabled?: boolean; children: ReactNode }) {
   const reduce = useReducedMotion();
-  useEffect(() => {
-    if (!open) return;
-    const key = (e: KeyboardEvent) => { if (e.key === "Escape") onCancel(); };
-    document.addEventListener("keydown", key);
-    openSheets++;
-    document.documentElement.style.overflow = "hidden";
-    return () => { document.removeEventListener("keydown", key); if (!--openSheets) document.documentElement.style.overflow = ""; };
-  }, [open, onCancel]);
+  useOverlay(open, onCancel);
   return (
     <AnimatePresence>
       {open && (

@@ -32,7 +32,7 @@ export function toFormInitial(s: Schedule): ScheduleFormInitial {
   const [date, time] = s.due_local.split(" ");
   const p = s.params;
   return {
-    device_name: s.target_name, trigger_date: date ?? "", trigger_time: time ?? "",
+    trigger_date: date ?? "", trigger_time: time ?? "",
     ac: s.target_kind === "ac" ? { power: p.power !== "off", temperature: typeof p.temperature === "number" ? p.temperature : 26,
       mode: String(p.mode ?? ""), fanSpeed: String(p.fan_speed ?? "") } : undefined,
     dehumidifier: s.target_kind === "dehumidifier" ? { power: p.power !== "off", mode: String(p.mode ?? ""),
