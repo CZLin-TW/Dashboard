@@ -50,7 +50,7 @@ export function ListTile({ label, sub, count, late, active, icon: Icon, from, to
 }
 
 export function ListBox({ children }: { children: ReactNode }) {
-  return <div className="overflow-hidden rounded-[26px] bg-white shadow-[0_6px_18px_-14px_rgba(40,45,40,0.35)]">{children}</div>;
+  return <div className="overflow-hidden rounded-[26px] bg-white [&>ul:last-child>li:last-child>*]:border-b-0 shadow-[0_6px_18px_-14px_rgba(40,45,40,0.35)]">{children}</div>;
 }
 
 export function ListError({ children }: { children: string }) {

@@ -164,15 +164,9 @@ export default function DevicesPage() {
       ))}
       {data && rooms.length === 0 && wholeHome.length === 0 && <p className="mb-8 px-1 text-[14px] text-mute">這一戶還沒有設備。</p>}
 
-      {member && data?.presence && (
+      {member && observations.length > 0 && (
         <Section title="空間感測">
-          {observations.length > 0 ? (
-            <Tiles>{observations.map((o) => <Reading key={o.id} info={observationTile(o, presenceFresh)} />)}</Tiles>
-          ) : (
-            <p className="px-1 text-[14px] text-mute">
-              {presenceFresh ? "請在 Home Assistant 的 Home Butler 設定選取要同步的感測器。" : "連接家庭中樞後，可在這裡查看各區域是否有人與目前亮度。"}
-            </p>
-          )}
+          <Tiles>{observations.map((o) => <Reading key={o.id} info={observationTile(o, presenceFresh)} />)}</Tiles>
         </Section>
       )}
 
