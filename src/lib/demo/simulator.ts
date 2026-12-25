@@ -346,7 +346,6 @@ export function createSimulator(initial = createDemoState(), persist: (state: De
       const a = state.areas.find(x => x.area_id === Number(m![1]));
       if (!a) return error("找不到這個照明區域", 404);
       if (b.display_name !== undefined) a.display_name = str(b.display_name).trim();
-      if (b.room !== undefined) a.room = str(b.room).trim();
       if (typeof b.reminders === "boolean") a.reminders = b.reminders;
       if (b.is_default === true) state.areas.forEach(x => { x.is_default = x === a; });
       return json({ area_id: a.area_id, display_name: a.display_name, room: a.room, reminders: a.reminders, is_default: a.is_default });

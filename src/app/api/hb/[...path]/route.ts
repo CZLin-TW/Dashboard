@@ -5,7 +5,7 @@ import { chosenHousehold, requestError, sessionUser, RequestError } from "@/lib/
 import { zoneEditorConfig } from "@/lib/zone-editor";
 import type { SessionUser } from "@/lib/jwt";
 
-/** The page learns whether the zone editor is set up (HomeButler itself leaves presence out for the tablet). */
+/** The page learns whether the zone editor is set up (HomeButler itself leaves out who is home for the remote). */
 function shape(path: string, data: unknown, user: SessionUser): unknown {
   if (path !== "devices" || !data || typeof data !== "object") return data;
   const page: Record<string, unknown> = { ...(data as Record<string, unknown>), zone_editor: user.role !== "remote" && !!zoneEditorConfig() };

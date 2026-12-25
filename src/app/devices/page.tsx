@@ -165,7 +165,7 @@ export default function DevicesPage() {
   );
 }
 
-/** A slow clock: presence turns unknown by itself once Home Assistant has been quiet for too long. */
+/** A slow clock: whether someone is there turns unknown by itself once Home Assistant has been quiet for too long. */
 function useNow(active: boolean): number {
   const [now, setNow] = useState(0);
   useEffect(() => {

@@ -58,7 +58,7 @@ export function useLighting() {
       }),
     effect: (area: LightingArea, effect: string) =>
       run(area, "POST", `${encodeURIComponent(area.id)}/effect`, { effect, resource_type: area.resource_type || "grouped_light" }),
-    describe: (area: LightingArea, body: { display_name: string } | { room: string }) =>
+    describe: (area: LightingArea, body: { display_name: string }) =>
       run(area, "PATCH", `areas/${area.area_id}`, body),
   };
 }

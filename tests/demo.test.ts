@@ -306,7 +306,7 @@ test("the door signs who is asking and never passes on what the browser claims",
   const seen: { url: string; headers: Headers; body: string | null }[] = [];
   globalThis.fetch = async (input, init) => {
     seen.push({ url: String(input), headers: new Headers(init?.headers), body: (init?.body as string) ?? null });
-    return Response.json({ acs: [], presence: [{ name: "沙發區" }] });
+    return Response.json({ acs: [], areas: [] });
   };
   const session = (claims: Record<string, unknown>) => new SignJWT(claims).setProtectedHeader({ alg: "HS256" }).setExpirationTime("5m").sign(JWT_SECRET);
   const ctx = (...path: string[]) => ({ params: Promise.resolve({ path }) });
@@ -325,7 +325,7 @@ test("the door signs who is asking and never passes on what the browser claims",
     const asTablet = (path: string[]) => GET(new Request(origin + "/api/hb/" + path.join("/"), { headers: { cookie: `dashboard_session=${tablet}` } }), ctx(...path));
     assert.equal((await asTablet(["todos"])).status, 403);
     const devices = await (await asTablet(["devices"])).json();
-    assert.equal(devices.zone_editor, false);                      // presence is left out by HomeButler itself
+    assert.equal(devices.zone_editor, false);                      // who is home is left out by HomeButler itself
     assert.equal((await jwtVerify(seen.at(-1)!.headers.get("X-Dashboard-Assertion")!, new TextEncoder().encode(ASSERTION))).payload.role, "remote");
     assert.equal((await jwtVerify(seen.at(-1)!.headers.get("X-Dashboard-Assertion")!, new TextEncoder().encode(ASSERTION))).payload.sub, "3");
     assert.equal((await asTablet(["..", "system"])).status, 404);
