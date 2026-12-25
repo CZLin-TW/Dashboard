@@ -11,6 +11,8 @@ import { hb } from "../src/lib/hb";
 import { findRule } from "../src/lib/hb-rules";
 import { haIsFresh, observationText } from "../src/lib/home-assistant";
 import { byRoom, devicesOf, presenceOf, roomGroups, sensorHistory, acSegments } from "../src/lib/devices";
+import { frameTimeLabel, oldWakeUp, timesReady } from "../src/lib/eink-frame";
+import { frameTile } from "../src/components/devices/info-tiles";
 import type { DevicesPage, FoodPage, History, TodoPage } from "../src/lib/api";
 import { todoSpan } from "../src/lib/types";
 
@@ -60,6 +62,42 @@ test("the room order is saved for everyone and groups follow it", async () => {
   assert.equal((await put([" "])).status, 422);
   const noRoom = { ...data, irs: [{ ...data.irs[0], location: "" }] };
   assert.equal(roomGroups(devicesOf(noRoom)).at(-1)![0], "其他");
+});
+
+test("the e-ink frame: its settings are saved, wrong times refused, another home has none", async () => {
+  const sim = createSimulator();
+  const put = (body: unknown) => sim.handle(request("/api/hb/frame", "PUT", body));
+  const first = (await page(sim)).frame!;
+  assert.deepEqual([first.enabled, first.times, first.late, oldWakeUp(first)], [true, ["06:00", "20:00"], false, null]);
+  assert.equal((await put({ enabled: true, times: ["21:15", "07:30"] })).status, 200);
+  const changed = (await page(sim)).frame!;
+  assert.deepEqual(changed.times, ["07:30", "21:15"]);
+  for (const body of [{ enabled: true, times: [] }, { enabled: true, times: ["7:30"] }, { enabled: true, times: ["06:00", "06:00"] }, { times: ["06:00"] }]) {
+    assert.equal((await put(body)).status, 422);
+  }
+  assert.equal((await put({ enabled: false, times: ["06:00"] })).status, 200);
+  const off = (await page(sim)).frame!;
+  assert.equal(off.enabled, false);
+  assert.equal(frameTile(off).on, false);
+  await sim.handle(request("/api/household", "PUT", { id: 2 }));
+  assert.equal((await page(sim)).frame, null);
+  assert.equal((await put({ enabled: true, times: ["06:00"] })).status, 404);
+  const lost = (await page(createSimulator(createDemoState("offline")))).frame!;
+  assert.deepEqual([frameTile(lost).note, frameTile(lost).alert], ["沒有按時更新", true]);
+  assert.equal(frameTile({ ...lost, late: false }).note, "電量 12%");
+});
+
+test("the frame wakes once more at the time it was last told before new times count", () => {
+  const now = new Date(2026, 11, 25, 12, 0);
+  const at = (day: number, hour: number) => new Date(2026, 11, day, hour, 0).getTime() / 1000;
+  const frame = { enabled: true, times: ["06:00", "20:00"], battery: 90, shown_at: null, next_at: at(25, 20), late: false };
+  assert.equal(oldWakeUp(frame, +now), null);
+  assert.equal(oldWakeUp({ ...frame, times: ["07:30"] }, +now), "20:00");
+  assert.equal(oldWakeUp({ ...frame, times: ["07:30"], next_at: at(26, 6) }, +now), "明天 06:00");
+  assert.equal(oldWakeUp({ ...frame, times: ["07:30"], next_at: at(25, 6) }, +now), null);
+  assert.equal(frameTimeLabel(at(24, 20), now), "昨天 20:00");
+  assert.equal(timesReady(["06:00", "06:00"]), false);
+  assert.equal(timesReady(["06:00", "20:00"]), true);
 });
 
 test("AC targets are whole degrees; offline refuses commands", async () => {
@@ -219,6 +257,8 @@ test("the door to HomeButler lists every path and role; the tablet gets the devi
   assert.equal(findRule("DELETE", "devices", "member"), null);
   assert.notEqual(findRule("PUT", "rooms/order", "member"), "forbidden");
   assert.equal(findRule("PUT", "rooms/order", "remote"), "forbidden");
+  assert.notEqual(findRule("PUT", "frame", "member"), "forbidden");
+  assert.equal(findRule("PUT", "frame", "remote"), "forbidden");
   assert.equal(findRule("PATCH", "todos/abc", "member"), null);
 });
 

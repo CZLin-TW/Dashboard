@@ -120,6 +120,16 @@ export function createSimulator(initial = createDemoState(), persist: (state: De
       return json({ rooms });
     }
 
+    // ── e-ink frame ──
+    if (p === "frame" && method === "PUT") {
+      if (state.household !== HOUSEHOLDS[0].id) return error("這一戶沒有電子相框", 404);
+      const times = Array.isArray(b.times) ? b.times.map(t => str(t)) : [];
+      if (typeof b.enabled !== "boolean" || times.length < 1 || times.length > 4 || new Set(times).size !== times.length
+        || times.some(t => !/^([01]\d|2[0-3]):[0-5]\d$/.test(t))) return error("更新時間需為不重複的 HH:MM", 422);
+      state.frame = { enabled: b.enabled, times: times.sort() };
+      return json(state.frame);
+    }
+
     // ── dehumidifiers ──
     m = p.match(/^dehumidifiers\/(.+)\/(control|rule)$/);
     if (m) {

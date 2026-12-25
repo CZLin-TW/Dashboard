@@ -156,6 +156,16 @@ export interface AutoOff {
 
 export interface HaAutomationRule { id: string; name: string; enabled: boolean | null; last_triggered?: string | null }
 
+/** The e-ink picture frame: the family's settings, and what it last reported (times in epoch seconds). */
+export interface EinkFrame {
+  enabled: boolean;
+  times: string[];
+  battery: number | null;
+  shown_at: number | null;
+  next_at: number | null;
+  late: boolean;
+}
+
 export interface DevicesPage {
   generated_at: string;
   /** Every room the devices are in, in the household's order (shared by the family, set on the devices page). */
@@ -174,6 +184,8 @@ export interface DevicesPage {
   theater: boolean;
   /** null: the rules belong to another household. */
   automations: { online: boolean; shared: boolean; received_at: number | null; rules: Record<string, unknown>[]; runs: Record<string, unknown>[] } | null;
+  /** null: no frame is configured, or it belongs to another household. Absent from data saved before v2.1.0. */
+  frame?: EinkFrame | null;
   options: { ac: { modes: { value: string; label: string }[]; fan_speeds: { value: string; label: string }[];
     temperature: { min: number; max: number } }; schedule_targets: string[] };
   zone_editor?: boolean;

@@ -25,6 +25,7 @@ export const RULES: Rule[] = [
   { method: "POST", path: new RegExp(`^dehumidifiers/${NAME}/control$`), roles: BOTH, timeoutMs: 35_000 },
   { method: "PUT", path: new RegExp(`^dehumidifiers/${NAME}/rule$`), roles: BOTH, timeoutMs: 35_000 },
   { method: "PUT", path: /^rooms\/order$/, roles: MEMBER },
+  { method: "PUT", path: /^frame$/, roles: MEMBER },
   { method: "GET", path: /^households$/, roles: BOTH },     // a remote is only told its own
   { method: "GET", path: /^todos$/, roles: MEMBER },
   { method: "POST", path: /^todos$/, roles: MEMBER },

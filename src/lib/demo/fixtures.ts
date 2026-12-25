@@ -1,6 +1,6 @@
 import type { LightColorState } from "../light-color";
 import type { Ac, AutoOff, Computer, Dehumidifier, Food, Ir, Schedule, SensorNow, Todo, TodoTemplate, History,
-  DevicesPage } from "../api";
+  DevicesPage, EinkFrame } from "../api";
 import type { TheaterSummary } from "../theater";
 import { dewPointOf } from "../dehumidifier";
 import type { HaAutomationLog, HaObservation } from "../home-assistant";
@@ -72,6 +72,8 @@ export interface DemoState {
   areas: DemoArea[]; theater: TheaterSummary;
   /** The saved room order; absent in tabs saved before it existed. */
   roomOrder?: string[];
+  /** The e-ink frame's settings; absent until they are changed. */
+  frame?: { enabled: boolean; times: string[] };
 }
 
 const DEMO_MEMBER = "測試成員";
@@ -191,6 +193,15 @@ function roomsOf(state: DemoState): string[] {
   return all.sort((a, b) => rank(a) - rank(b) || (a < b ? -1 : a > b ? 1 : 0));
 }
 
+/** Shown at the last of its usual times; offline it stopped coming and is nearly empty. */
+function einkFrame(state: DemoState, now: number): EinkFrame {
+  const usual = [-1, 0, 1].flatMap(day => ["06:00", "20:00"].map(time => Date.parse(`${dateAt(day, now)}T${time}:00+08:00`) / 1000));
+  const next = usual.findIndex(at => at * 1000 > now);
+  const lost = state.scenario === "offline";
+  return { enabled: true, times: ["06:00", "20:00"], ...state.frame, battery: lost ? 12 : 92,
+    shown_at: usual[next - (lost ? 2 : 1)] + 40, next_at: usual[lost ? next - 1 : next], late: lost && state.frame?.enabled !== false };
+}
+
 export function devicesPage(state: DemoState, now = Date.now()): DevicesPage {
   const online = state.scenario !== "offline";
   const here = state.household === HOUSEHOLDS[0].id;
@@ -205,6 +216,7 @@ export function devicesPage(state: DemoState, now = Date.now()): DevicesPage {
     schedules: !here ? [] : state.schedules.filter(s => s.status === "pending" || (["failed", "unknown", "claimed"].includes(s.status))),
     auto_off: here ? state.autoOff : [], automations: here ? haAutomations(state.scenario, now) : null, theater: here,
     options: { ac: AC_OPTIONS, schedule_targets: ["ac", "dehumidifier", "ir"] }, zone_editor: here,
+    frame: here && state.scenario !== "empty" ? einkFrame(state, now) : null,
   };
 }
 

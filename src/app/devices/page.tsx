@@ -16,7 +16,8 @@ import { Cameras } from "@/components/devices/cameras";
 import { ComputerCard } from "@/components/devices/computer-card";
 import { TINT } from "@/components/devices/control";
 import { DehumidifierPanel, DehumidifierSettings, dehumidifierTile } from "@/components/devices/dehumidifier-panel";
-import { automationTile, computerTile, observationTile, sensorTile, theaterTile } from "@/components/devices/info-tiles";
+import { automationTile, computerTile, frameTile, observationTile, sensorTile, theaterTile } from "@/components/devices/info-tiles";
+import { FramePanel } from "@/components/devices/frame-panel";
 import { IrPanel, irTile } from "@/components/devices/ir-panel";
 import { SensorChart } from "@/components/devices/lazy-charts";
 import { LightPanel, LightSettings, lightTile } from "@/components/devices/light-panel";
@@ -124,6 +125,9 @@ export default function DevicesPage() {
           </div>
         )}
       </InfoPanel>
+    ) }] : []),
+    ...(data?.frame ? [{ id: "frame", info: frameTile(data.frame), body: (
+      <InfoPanel title="電子相框"><FramePanel frame={data.frame} editable={member} onChanged={page.refetch} /></InfoPanel>
     ) }] : []),
   ];
 

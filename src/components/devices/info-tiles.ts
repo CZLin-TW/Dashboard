@@ -1,9 +1,10 @@
-import { AppWindow, Clapperboard, Cpu, House, Sun, Thermometer, UserRound } from "lucide-react";
+import { AppWindow, Clapperboard, Cpu, House, ImageIcon, Sun, Thermometer, UserRound } from "lucide-react";
 import type { TileInfo } from "@/components/ui/tile";
 import { memoryPressureDisplay, relativeFromHeartbeat, validSocTemperature, watchdogSummary, watchdogViews, type ComputerPC } from "@/lib/computer";
 import { automationTimeLabel, automationView, observationText, type HaAutomationLog, type HaObservation } from "@/lib/home-assistant";
 import { THEATER_TV_STATE_LABELS, type TheaterSummary } from "@/lib/theater";
-import type { SensorNow } from "@/lib/api";
+import { BATTERY_LOW, frameTimeLabel } from "@/lib/eink-frame";
+import type { EinkFrame, SensorNow } from "@/lib/api";
 
 // 只看不控制的方塊：有狀況時方塊的第三行寫紅字，不能等點開才知道。
 
@@ -47,6 +48,14 @@ export function theaterTile(summary: TheaterSummary | null, unreachable: boolean
     : health?.update?.status && !["updated", "up_to_date", "pending"].includes(health.update.status) ? "自動更新需要留意"
     : null;
   return trouble ? { ...base, on: true, text, note: trouble, alert: true } : { ...base, on: on > 0, text };
+}
+
+export function frameTile(frame: EinkFrame): TileInfo {
+  const base = { icon: ImageIcon, hue: "green" as const, title: "電子相框", on: frame.enabled,
+    text: !frame.enabled ? "關閉" : frame.shown_at !== null ? `${frameTimeLabel(frame.shown_at)} 更新` : "還沒更新過" };
+  if (frame.late) return { ...base, note: "沒有按時更新", alert: true };
+  if (frame.battery !== null && frame.battery < BATTERY_LOW) return { ...base, note: `電量 ${frame.battery}%`, alert: true };
+  return base;
 }
 
 export function computerTile(pc: ComputerPC): TileInfo {
