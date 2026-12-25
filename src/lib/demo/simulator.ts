@@ -277,10 +277,11 @@ export function createSimulator(initial = createDemoState(), persist: (state: De
       const t = state.templates.find(x => x.id === Number(m![1]) && x.active);
       if (!t) return error("❌ 找不到啟用中的週期提醒", 409);
       for (const key of ["title", "rule", "weekdays", "month_day", "interval_days", "due_time", "end_time", "visibility", "light_reminder",
-        "light_area_ids", "start_date", "end_date"] as const) if (b[key] !== undefined) (t as unknown as Row)[key] = b[key];
+        "light_area_ids", "start_date", "end_date"] as const) if (b[key] !== undefined) (t as unknown as Row)[key] = b[key] === "" ? null : b[key];
       t.summary = ruleSummary(t);
       const open = state.todos.find(x => x.template_id === t.id && x.status === "open");
-      if (open) Object.assign(open, { title: t.title, due_time: t.due_time, end_time: t.end_time, visibility: t.visibility });
+      if (open) Object.assign(open, { title: t.title, due_time: t.due_time, end_time: t.end_time, visibility: t.visibility,
+        light_reminder: t.light_reminder, light_area_ids: t.light_area_ids, ...(b.start_date !== undefined && { due_date: t.start_date }) });
       return json({ message: `✅ 已更新週期提醒：${t.title}` });
     }
     if (m && method === "DELETE") {

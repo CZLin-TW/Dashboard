@@ -64,6 +64,9 @@ export function Toggle({ on, onChange, label, disabled }: { on: boolean; onChang
   );
 }
 
+/** 可以疊兩層，全部關掉才放開背景的捲動。 */
+let openSheets = 0;
+
 export function DetailSheet({ open, title, onCancel, onSave, saveDisabled, children }: { open: boolean; title: string; onCancel: () => void; onSave?: () => void;
   saveDisabled?: boolean; children: ReactNode }) {
   const reduce = useReducedMotion();
@@ -71,8 +74,9 @@ export function DetailSheet({ open, title, onCancel, onSave, saveDisabled, child
     if (!open) return;
     const key = (e: KeyboardEvent) => { if (e.key === "Escape") onCancel(); };
     document.addEventListener("keydown", key);
+    openSheets++;
     document.documentElement.style.overflow = "hidden";
-    return () => { document.removeEventListener("keydown", key); document.documentElement.style.overflow = ""; };
+    return () => { document.removeEventListener("keydown", key); if (!--openSheets) document.documentElement.style.overflow = ""; };
   }, [open, onCancel]);
   return (
     <AnimatePresence>
