@@ -11,7 +11,7 @@ let scope: string | null = null;
 let staleTimer: ReturnType<typeof setInterval> | undefined;
 function expireOldData() {
   for (const [key, entry] of entries) {
-    const ageLimit = key.includes("/api/hb/weather") ? 900_000 : key.includes("/api/hb/history") ? 900_000 : 120_000;
+    const ageLimit = key.includes("/api/hb/history") ? 900_000 : 120_000;
     if (entry.listeners.size && entry.state.updatedAt && !entry.state.isStale && Date.now() - entry.state.updatedAt > ageLimit) {
       entry.state = { ...entry.state, isStale: true }; emit(entry);
     }
@@ -21,10 +21,9 @@ function expireOldData() {
 function emit(entry: Entry) { entry.listeners.forEach(fn => fn()); statusVersion++; statusListeners.forEach(fn => fn()); }
 export function queryKey(user: string, url: string) { return `cache:${CACHE_SCHEMA}:${encodeURIComponent(user)}:${url}`; }
 // Every page keeps its last answer on this device, per signed-in person, so it can show at once and
-// refresh behind (owner's decision, 2026-10-26; before that to-dos, the home summary and the devices
-// page stayed in memory only). Sign-out clears it all. Who is in which room is never written down.
+// refresh behind (owner's decision, 2026-10-26). Sign-out clears it all. Who is in which room is never written down.
 // A 403 on these means the session no longer reaches them, not a missing permission on one item.
-function sessionScoped(url: string) { return /^\/api\/hb\/(todos|home|devices)(?:[/?]|$)/.test(url); }
+function sessionScoped(url: string) { return /^\/api\/hb\/(todos|devices)(?:[/?]|$)/.test(url); }
 function storable(url: string, data: unknown): unknown {
   if (!/^\/api\/hb\/devices(?:\?|$)/.test(url) || !data || typeof data !== "object") return data;
   const rest = { ...(data as Record<string, unknown>) };

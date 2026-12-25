@@ -80,9 +80,27 @@ body {
   letter-spacing: -0.01em;
 }
 
-/* Safe area for mobile bottom nav */
-.safe-bottom {
-  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+/* 導覽膠囊：手機在底部（避開 iPhone 的橫條）、電腦在最上面。 */
+.nav-dock {
+  bottom: max(1rem, env(safe-area-inset-bottom));
+}
+@media (min-width: 640px) {
+  .nav-dock {
+    bottom: auto;
+    top: 1.25rem;
+  }
+}
+
+/* 半透明；不支援模糊的瀏覽器用接近不透明的底，字才看得清楚。 */
+.glass {
+  background: rgba(255, 255, 255, 0.95);
+}
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass {
+    background: rgba(255, 255, 255, 0.72);
+    -webkit-backdrop-filter: blur(22px) saturate(1.6);
+    backdrop-filter: blur(22px) saturate(1.6);
+  }
 }
 
 /* Select 自訂 chevron — 拿掉系統預設箭頭、用 inline SVG 對齊 input 視覺。

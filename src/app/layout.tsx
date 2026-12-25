@@ -1,9 +1,6 @@
-import { QueryStatus } from "@/components/ui/query-status";
 import type { Metadata, Viewport } from "next";
 import { Inter, Noto_Sans_TC } from "next/font/google";
-import { DesktopNav } from "@/components/layout/desktop-nav";
-import { MobileHeader } from "@/components/layout/mobile-header";
-import { MobileNav } from "@/components/layout/mobile-nav";
+import { Nav } from "@/components/layout/nav";
 import { getSession } from "@/lib/auth";
 import { isDemoMode } from "@/lib/demo/config";
 import { DemoProvider } from "@/components/demo/provider";
@@ -56,7 +53,7 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  // 遙控器（role remote）：藏掉所有導覽（去其他頁的入口）。純化妝——真正的閘門在 proxy.ts，
+  // 遙控器（role remote）只有裝置頁，不顯示導覽。純化妝——真正的閘門在 proxy.ts，
   // 即使這裡誤渲染，middleware 仍會把遙控器擋在裝置頁外。
   const session = await getSession();
   const isRemote = session?.role === "remote";
@@ -64,10 +61,8 @@ export default async function RootLayout({
   // Only what the page shows about the person; the session itself stays in its HttpOnly cookie.
   const user = session ? { lineUserId: session.lineUserId, name: session.name, picture: session.picture, role: session.role } : null;
   const content = <SessionProvider user={user}>
-    {!isRemote && <DesktopNav />}
-    {!isRemote && <MobileHeader />}
-    <main className="flex-1 overflow-y-auto px-4 py-6 md:px-8 md:py-8 pb-24 md:pb-8"><QueryStatus />{children}</main>
-    {!isRemote && <MobileNav />}
+    <main className="flex-1">{children}</main>
+    {(demo || (session && !isRemote)) && <Nav />}
   </SessionProvider>;
 
   return (
