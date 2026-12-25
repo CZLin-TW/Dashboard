@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { hb, type Method } from "@/lib/hb";
 import { findRule } from "@/lib/hb-rules";
-import { requestError, sessionUser, RequestError } from "@/lib/request-user";
+import { chosenHousehold, requestError, sessionUser, RequestError } from "@/lib/request-user";
 import { zoneEditorConfig } from "@/lib/zone-editor";
 import type { SessionUser } from "@/lib/jwt";
 
@@ -29,7 +29,7 @@ async function handle(request: Request, context: { params: Promise<{ path: strin
       }
     }
     const query = new URL(request.url).search;
-    const data = await hb(method, `/v2/${path}${query}`, { body, user, timeoutMs: rule.timeoutMs });
+    const data = await hb(method, `/v2/${path}${query}`, { body, user, household: chosenHousehold(request), timeoutMs: rule.timeoutMs });
     return NextResponse.json(shape(segments.join("/"), data, user), { headers: { "Cache-Control": "private, no-store" } });
   } catch (err: unknown) {
     return requestError(err);

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { generateKeyPairSync } from "node:crypto";
 import { decodeProtectedHeader, importSPKI, jwtVerify } from "jose";
-import { zoneEditorConfig, zoneEditorEntry, zoneEditorTicket } from "../src/lib/zone-editor";
+import { isCameraId, zoneEditorConfig, zoneEditorEntry, zoneEditorTicket } from "../src/lib/zone-editor";
 
 const pair = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
 const key = pair.privateKey.export({ type: "pkcs8", format: "pem" }).toString();
@@ -40,9 +40,20 @@ test("ticket is a one-minute ES256 token addressed to the editor, unique each ti
 
 test("entry address carries the ticket in the fragment, never in the path or query", async () => {
   const config = zoneEditorConfig({ ZONE_EDITOR_URL: url, ZONE_EDITOR_SIGNING_KEY: key })!;
-  const back = await zoneEditorTicket(config, Date.now(), "https://dashboard.example");
+  const back = await zoneEditorTicket(config, Date.now(), { ret: "https://dashboard.example" });
   assert.equal((await jwtVerify(back, await importSPKI(spki, "ES256"))).payload.ret, "https://dashboard.example");
   const entry = new URL(await zoneEditorEntry(config));
   assert.equal(entry.origin + entry.pathname + entry.search, url + "/enter");
   assert.match(entry.hash, /^#ticket=[\w-]+\.[\w-]+\.[\w-]+$/);
+});
+
+test("a viewing ticket says so, and an editor ticket may name one camera", async () => {
+  const config = zoneEditorConfig({ ZONE_EDITOR_URL: url, ZONE_EDITOR_SIGNING_KEY: key })!;
+  const read = async (ticket: string) => (await jwtVerify(ticket, await importSPKI(spki, "ES256"))).payload;
+  assert.equal((await read(await zoneEditorTicket(config, Date.now(), { ret: "https://dashboard.example", use: "view" }))).use, "view");
+  const edit = await read(await zoneEditorTicket(config, Date.now(), { camera: "second" }));
+  assert.equal(edit.camera, "second");
+  assert.equal("use" in edit, false);
+  assert.ok(isCameraId("main") && isCameraId("cam-2"));
+  for (const bad of ["", "2cam", "Main", "../x", "a".repeat(25)]) assert.equal(isCameraId(bad), false, bad);
 });

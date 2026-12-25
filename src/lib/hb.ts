@@ -27,19 +27,20 @@ export function subject(user: SessionUser): { sub: string; role: "member" | "rem
   return user.lineUserId ? { sub: user.lineUserId, role: "member" } : null;
 }
 
-export async function assertion(user: SessionUser): Promise<string> {
+/** household: which one a member is looking at. A remote never chooses, so its request never says one. */
+export async function assertion(user: SessionUser, household?: number | null): Promise<string> {
   const who = subject(user);
   if (!who) throw new RequestError("請重新登入。", 401);
-  return new SignJWT({ role: who.role }).setProtectedHeader({ alg: "HS256", typ: "JWT" }).setSubject(who.sub)
+  return new SignJWT({ role: who.role, ...(household && who.role === "member" ? { household } : {}) }).setProtectedHeader({ alg: "HS256", typ: "JWT" }).setSubject(who.sub)
     .setAudience("homebutler").setIssuedAt().setExpirationTime("60s").sign(assertionKey());
 }
 
 /** Calls HomeButler. Errors become RequestError with HomeButler's own message and status. */
-export async function hb(method: Method, path: string, options: { body?: unknown; user?: SessionUser; timeoutMs?: number } = {}): Promise<unknown> {
+export async function hb(method: Method, path: string, options: { body?: unknown; user?: SessionUser; household?: number | null; timeoutMs?: number } = {}): Promise<unknown> {
   if (isDemoMode()) throw new Error("Demo mode blocks all HomeButler requests.");
   const { base, key } = config();
   const headers: Record<string, string> = { Authorization: `Bearer ${key}` };
-  if (options.user) headers["X-Dashboard-Assertion"] = await assertion(options.user);
+  if (options.user) headers["X-Dashboard-Assertion"] = await assertion(options.user, options.household);
   const init: RequestInit = { method, headers, cache: "no-store", signal: AbortSignal.timeout(options.timeoutMs ?? 25_000) };
   if (method !== "GET" && options.body !== undefined) {
     headers["Content-Type"] = "application/json";

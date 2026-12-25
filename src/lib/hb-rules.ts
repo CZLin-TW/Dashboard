@@ -2,7 +2,7 @@ import type { Method } from "./hb";
 
 // The one door from the browser to HomeButler. Only what is listed here passes, each with the roles
 // that may use it (deny by default: something new is never opened to the wall tablet by accident).
-// "remote" is the wall tablet's role; it gets the devices page and nothing else.
+// "remote" is remote-control mode; it gets the devices page and nothing else.
 export type Role = "member" | "remote";
 interface Rule { method: Method; path: RegExp; roles: Role[]; timeoutMs?: number }
 const BOTH: Role[] = ["member", "remote"];
@@ -25,24 +25,25 @@ export const RULES: Rule[] = [
   { method: "POST", path: new RegExp(`^dehumidifiers/${NAME}/control$`), roles: BOTH, timeoutMs: 35_000 },
   { method: "PUT", path: new RegExp(`^dehumidifiers/${NAME}/rule$`), roles: BOTH, timeoutMs: 35_000 },
   { method: "PUT", path: /^rooms\/order$/, roles: MEMBER },
-  { method: "GET", path: /^home$/, roles: MEMBER },
-  { method: "GET", path: /^weather$/, roles: MEMBER },
+  { method: "GET", path: /^households$/, roles: BOTH },     // a remote is only told its own
   { method: "GET", path: /^todos$/, roles: MEMBER },
   { method: "POST", path: /^todos$/, roles: MEMBER },
   { method: "PATCH", path: /^todos\/\d+$/, roles: MEMBER },
-  { method: "POST", path: /^todos\/\d+\/complete$/, roles: MEMBER },
+  { method: "DELETE", path: /^todos\/\d+$/, roles: MEMBER },
+  { method: "POST", path: /^todos\/\d+\/(complete|reopen)$/, roles: MEMBER },
   { method: "POST", path: /^todo-templates$/, roles: MEMBER },
   { method: "PATCH", path: /^todo-templates\/\d+$/, roles: MEMBER },
   { method: "DELETE", path: /^todo-templates\/\d+$/, roles: MEMBER },
   { method: "GET", path: /^food$/, roles: MEMBER },
   { method: "POST", path: /^food$/, roles: MEMBER },
   { method: "PATCH", path: /^food\/\d+$/, roles: MEMBER },
-  { method: "DELETE", path: /^food\/\d+$/, roles: MEMBER },
-  { method: "GET", path: /^lighting$/, roles: MEMBER },
+  { method: "DELETE", path: /^food\/\d+$/, roles: MEMBER },  // used up; remove below is "entered by mistake"
+  { method: "POST", path: /^food\/\d+\/(restore|remove)$/, roles: MEMBER },
+  { method: "GET", path: /^lighting$/, roles: BOTH },
   { method: "PATCH", path: /^lighting\/areas\/\d+$/, roles: MEMBER },
-  { method: "PATCH", path: new RegExp(`^lighting/${NAME}/state$`), roles: MEMBER },
-  { method: "POST", path: new RegExp(`^lighting/${NAME}/(effect|notification)$`), roles: MEMBER },
-  { method: "POST", path: new RegExp(`^lighting/scenes/${NAME}/recall$`), roles: MEMBER },
+  { method: "PATCH", path: new RegExp(`^lighting/${NAME}/state$`), roles: BOTH },
+  { method: "POST", path: new RegExp(`^lighting/${NAME}/effect$`), roles: BOTH },
+  { method: "POST", path: new RegExp(`^lighting/scenes/${NAME}/recall$`), roles: BOTH },
 ];
 
 export function findRule(method: string, path: string, role: Role): Rule | "forbidden" | null {

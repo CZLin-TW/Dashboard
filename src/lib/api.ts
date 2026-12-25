@@ -44,29 +44,14 @@ export interface TodoTemplate {
 
 export interface LightAreaChoice { id: number; name: string; is_default: boolean }
 
-export interface TodoPage { todos: Todo[]; templates: TodoTemplate[]; light_areas: LightAreaChoice[]; members: string[] }
+/** done: finished in the last seven days, newest first; they can still be put back. */
+export interface TodoPage { todos: Todo[]; done: (Todo & { completed_at: string })[]; templates: TodoTemplate[]; light_areas: LightAreaChoice[]; members: string[] }
 
-export interface Food { id: number; name: string; quantity: number; unit: string; expires_on: string | null; added_on: string | null; added_by: string | null }
+export interface Food { id: number; household_id: number; name: string; quantity: number; unit: string; expires_on: string | null; added_on: string | null; added_by: string | null }
 
-export interface HomePage { todos: Todo[]; food: Food[] }
+export interface FoodPage { food: Food[]; used: (Food & { consumed_at: string })[] }
 
-export interface Weather {
-  location: string;
-  city: string;
-  date_label: string;
-  date: string;
-  wx: string;
-  min_t: number | null;
-  max_t: number | null;
-  min_at: number | null;
-  max_at: number | null;
-  pop: number | null;
-  observation: { station: string; temp: number | null; humidity: number | null; observed_at: string } | null;
-  forecast: {
-    current_segment: { wx: string | null; min_t: number | null; max_t: number | null; pop: number | null; rh: number | null };
-    next_24h: { wx: string | null; min_t: number | null; max_t: number | null; pop: number | null };
-  };
-}
+export interface Households { current: number; households: { id: number; name: string }[] }
 
 /** An AC as HA reports it. power/mode/temperature/fan are null while unknown (offline, or last command unconfirmed). */
 export interface Ac {
@@ -185,7 +170,10 @@ export interface DevicesPage {
   computers: Computer[];
   schedules: Schedule[];
   auto_off: AutoOff[];
-  automations: { online: boolean; shared: boolean; received_at: number | null; rules: Record<string, unknown>[]; runs: Record<string, unknown>[] };
+  /** Whether the theatre, like the cameras, belongs to the household being shown. */
+  theater: boolean;
+  /** null: the rules belong to another household. */
+  automations: { online: boolean; shared: boolean; received_at: number | null; rules: Record<string, unknown>[]; runs: Record<string, unknown>[] } | null;
   options: { ac: { modes: { value: string; label: string }[]; fan_speeds: { value: string; label: string }[];
     temperature: { min: number; max: number } }; schedule_targets: string[] };
   zone_editor?: boolean;
