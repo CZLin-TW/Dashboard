@@ -40,8 +40,8 @@ export const AutoModeChart = dynamic(
   { ssr: false, loading: () => <ChartFallback height={156} /> },
 );
 
-/** PC 卡的使用率 / 溫度雙圖。 */
+/** 電腦的使用率、溫度與功耗圖。 */
 export const ComputerCharts = dynamic(
   () => import("./computer-charts").then((m) => m.ComputerCharts),
-  { ssr: false, loading: () => <ChartFallback height={330} /> },
+  { ssr: false, loading: () => <><ChartFrame size="half" /><ChartFrame size="half" /></> },
 );

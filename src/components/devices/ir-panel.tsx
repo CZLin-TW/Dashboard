@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Fan } from "lucide-react";
-import { PanelTitle, ScheduleLine } from "@/components/ui/panel";
+import { PanelTitle, SettingsLine } from "@/components/ui/panel";
 import type { TileInfo } from "@/components/ui/tile";
 import { failureText, Notice, scheduleNote } from "@/components/devices/control";
 import { send, type DevicesPage, type Ir } from "@/lib/api";
@@ -60,7 +60,7 @@ export function IrPanel({ ir, page }: { ir: Ir; page: DevicesPage }) {
       </div>
       <div className="mt-4 flex min-h-[52px] flex-col items-center justify-center px-14">
         <Notice>{failed && `${failed.button}：${failed.message}`}</Notice>
-        {note && <ScheduleLine>{note.text}</ScheduleLine>}
+        {note && <SettingsLine>{note.text}</SettingsLine>}
       </div>
     </>
   );

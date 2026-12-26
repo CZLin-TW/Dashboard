@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { Droplets } from "lucide-react";
 import { AutoModeChart } from "@/components/devices/lazy-charts";
 import { failureText, Notice, PowerButton, scheduleNote } from "@/components/devices/control";
-import { PanelTitle, Ring, ScheduleLine } from "@/components/ui/panel";
+import { PanelTitle, Ring, SettingsLine } from "@/components/ui/panel";
 import { Group, SelectRow, Toggle } from "@/components/ui/sheet";
 import { C, type TileInfo } from "@/components/ui/tile";
 import { send, type Dehumidifier, type DevicesPage, type History } from "@/lib/api";
@@ -126,7 +126,7 @@ export function DehumidifierPanel({ unit, page, onChanged }: Props) {
       </div>
       <div className="mt-3 flex min-h-[40px] flex-col items-center gap-2">
         <Notice>{notice ?? phaseText(rule)}</Notice>
-        {note && <ScheduleLine>{note.text}</ScheduleLine>}
+        {note && <SettingsLine>{note.text}</SettingsLine>}
       </div>
       <div className="mt-5">
         <PowerButton on={status.power === true} disabled={disabled || auto} label={`${unit.name}電源`}

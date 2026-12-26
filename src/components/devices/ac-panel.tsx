@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { AirVent, Flame, Send, Snowflake, Wind } from "lucide-react";
-import { PanelTitle, Ring, ScheduleLine, SelectPill } from "@/components/ui/panel";
+import { PanelTitle, Ring, SettingsLine, SelectPill } from "@/components/ui/panel";
 import { C, type TileInfo } from "@/components/ui/tile";
 import { failureText, Notice, scheduleNote } from "@/components/devices/control";
 import { send, type Ac, type DevicesPage } from "@/lib/api";
@@ -101,7 +101,7 @@ export function AcPanel({ ac, page, onChanged }: { ac: Ac; page: DevicesPage; on
       </div>
       <div className="mt-3 flex min-h-[40px] flex-col items-center gap-2">
         <Notice>{notice}</Notice>
-        {note && <ScheduleLine>{note.text}</ScheduleLine>}
+        {note && <SettingsLine>{note.text}</SettingsLine>}
       </div>
       <div className="mt-3 flex h-[52px] items-center">
         {ac.available && (changed || ac.uncertain || sending) && (

@@ -17,10 +17,15 @@ export function frameTimeLabel(seconds: number, now = Date.now()): string {
   return `${days === 1 ? "明天" : days === -1 ? "昨天" : at.date} ${at.clock}`;
 }
 
+/** 下次更新的時間；約好的時間已經過了（相框沒醒來）或還不知道就是 null。 */
+export function nextUpdate(frame: EinkFrame, now = Date.now()): string | null {
+  return frame.next_at === null || frame.next_at * 1000 < now ? null : frameTimeLabel(frame.next_at, now);
+}
+
 /** 改過時間之後，相框還會照先前約好的時間醒來一次，那時才拿到新的時間。回傳那次的時間；已經一致就是 null。 */
 export function oldWakeUp(frame: EinkFrame, now = Date.now()): string | null {
-  if (!frame.enabled || frame.next_at === null || frame.next_at * 1000 < now) return null;
-  return frame.times.includes(atHome(frame.next_at).clock) ? null : frameTimeLabel(frame.next_at, now);
+  if (!frame.enabled || frame.next_at === null || frame.times.includes(atHome(frame.next_at).clock)) return null;
+  return nextUpdate(frame, now);
 }
 
 /** 可以存的時間：每一格都有、沒有重複。 */

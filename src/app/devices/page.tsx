@@ -1,20 +1,19 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import { RefreshCw } from "lucide-react";
 import { useAutoRefresh } from "@/hooks/use-auto-refresh";
 import { useCachedFetch } from "@/hooks/use-cached-fetch";
 import { useLighting } from "@/hooks/use-lighting";
 import { useTheater } from "@/hooks/use-theater";
 import { useUser } from "@/hooks/use-user";
 import { PageFrame } from "@/components/layout/page-frame";
-import { PanelHost, PanelTitle, type OpenPanel } from "@/components/ui/panel";
+import { PanelHost, type OpenPanel } from "@/components/ui/panel";
 import { Tile, type Rect, type TileInfo } from "@/components/ui/tile";
 import { AcPanel, acTile } from "@/components/devices/ac-panel";
 import { AreaPanel, READINGS, ReadingFace, readingNow, type Reading } from "@/components/devices/area-panel";
 import { AutomationPanel, AutomationRules } from "@/components/devices/automation-panel";
 import { Cameras } from "@/components/devices/cameras";
-import { ComputerCard } from "@/components/devices/computer-card";
+import { ComputerPanel, ComputerSettings } from "@/components/devices/computer-panel";
 import { TINT } from "@/components/devices/control";
 import { DehumidifierPanel, DehumidifierSettings, dehumidifierTile } from "@/components/devices/dehumidifier-panel";
 import { automationTile, computerTile, frameTile, theaterTile } from "@/components/devices/info-tiles";
@@ -23,7 +22,7 @@ import { IrPanel, irTile } from "@/components/devices/ir-panel";
 import { LightPanel, LightSettings, lightTile } from "@/components/devices/light-panel";
 import { RoomOrderEditor } from "@/components/devices/room-order-editor";
 import { ScheduleSection } from "@/components/devices/schedule-section";
-import { TheaterSection } from "@/components/devices/theater-section";
+import { TheaterPanel, TheaterSettings } from "@/components/devices/theater-panel";
 import { HB, type AreaNow, type DevicesPage as PageData, type History } from "@/lib/api";
 import { validSocTemperature, type ComputerPC } from "@/lib/computer";
 import { NO_ROOM, automationsOf, computerOf, devicesOf, roomGroups, type UiDevice } from "@/lib/devices";
@@ -31,7 +30,7 @@ import { haIsFresh } from "@/lib/home-assistant";
 import { schedulesFor } from "@/lib/schedule";
 
 /** One thing on the page: its tile, and what opens when it is tapped (nothing for plain readings). */
-interface Item { id: string; info: TileInfo; body?: ReactNode; settings?: OpenPanel["settings"] }
+interface Item { id: string; info: TileInfo; body?: ReactNode; settings?: OpenPanel["settings"]; width?: number }
 
 export default function DevicesPage() {
   // One read for the whole page (database and HA's latest snapshot only, so it is cheap): every 7 s
@@ -71,7 +70,7 @@ export default function DevicesPage() {
     id: `light:${area.id}`, info: lightTile(area, lighting), body: <LightPanel area={area} lighting={lighting} />,
     settings: () => <LightSettings area={area} lighting={lighting} member={member} />,
   } satisfies Item }));
-  const wholeHome = lights.filter((l) => !l.room).map((l) => l.item);
+  const wholeHome: Item[] = lights.filter((l) => !l.room).map((l) => l.item);
   const grouped = new Map<string, Item[]>();
   if (data) for (const [room, devices] of roomGroups(devicesOf(data))) grouped.set(room, devices.map((d) => deviceItem(d, data)));
   for (const { room, item } of lights) if (room) grouped.set(room, [...(grouped.get(room) ?? []), item]);
@@ -86,35 +85,19 @@ export default function DevicesPage() {
     ...(data?.automations === null ? [] : [{ id: "automations", info: automationTile(automations, !!page.error),
       body: <AutomationPanel data={automations} failed={!!page.error} />,
       settings: automations?.rules?.length ? () => <AutomationRules data={automations} /> : undefined }]),
-    ...(theaterAlone ? [{ id: "theater", info: theaterTile(summary, theater.offline || theater.stale), body: (
-      <InfoPanel title="劇院連動">
-        {summary ? (
-          <TheaterSection summary={summary} offline={theater.offline} refreshing={theater.loading} saving={theater.saving} stale={theater.stale}
-            saveError={theater.saveError} standalone onRefresh={theater.refetch} onFlagChange={theater.setFlag} />
-        ) : (
-          <div className="space-y-3">
-            <p role="alert" className="text-[14px] text-warm">劇院狀態讀取失敗，控制暫停。設備本身不受影響。</p>
-            <button type="button" onClick={() => void theater.refetch()} disabled={theater.loading}
-              className="flex items-center gap-1.5 rounded-full bg-elevated px-3.5 py-2 text-[14px] disabled:opacity-40">
-              <RefreshCw className={`h-4 w-4 ${theater.loading ? "animate-spin" : ""}`} />重新整理
-            </button>
-          </div>
-        )}
-      </InfoPanel>
-    ) }] : []),
-    ...(data?.frame ? [{ id: "frame", info: frameTile(data.frame), body: (
-      <InfoPanel title="電子相框"><FramePanel frame={data.frame} editable={member} onChanged={page.refetch} /></InfoPanel>
-    ) }] : []),
+    ...(theaterAlone ? [{ id: "theater", info: theaterTile(summary, theater.offline || theater.stale),
+      body: <TheaterPanel summary={summary} theater={theater} />, settings: summary ? () => <TheaterSettings summary={summary} /> : undefined }] : []),
+    ...(data?.frame ? [{ id: "frame", info: frameTile(data.frame),
+      body: <FramePanel frame={data.frame} editable={member} onChanged={page.refetch} /> }] : []),
   ];
 
   const tempDomain = computerTemperatures(computers);
-  const computerItems = computers.map((c): Item => ({ id: `computer:${c.ip}`, info: computerTile(c), body: (
-    <InfoPanel title={c.hostname || c.ip}>
-      <ComputerCard pc={c} tempDomain={tempDomain} theater={summary && summary.agent_id === c.hostname ? summary : undefined}
-        theaterOffline={theater.offline} theaterRefreshing={theater.loading} theaterSaving={theater.saving} theaterStale={theater.stale}
-        theaterSaveError={theater.saveError} onTheaterRefresh={theater.refetch} onTheaterFlagChange={theater.setFlag} />
-    </InfoPanel>
-  ) }));
+  const computerItems = computers.map((c): Item => {
+    const hosted = summary?.agent_id === c.hostname ? summary : null;
+    return { id: `computer:${c.ip}`, info: computerTile(c), width: 640,
+      body: <ComputerPanel pc={c} tempDomain={tempDomain} theater={hosted ? { summary: hosted, state: theater } : undefined} />,
+      settings: () => <><ComputerSettings pc={c} />{hosted && <TheaterSettings summary={hosted} />}</> };
+  });
 
   const areaOf = (room: string) => data?.areas.find((a) => a.name === room);
   const areaPanel = (id: string, from: Rect, room: string, reading: Reading): OpenPanel => {
@@ -124,9 +107,9 @@ export default function DevicesPage() {
       body: <AreaPanel title={title} room={room} reading={reading} now={readingNow(areaOf(room), reading, fresh)} page={data} history={history} historyAt={historyAt} /> };
   };
 
-  const items = [...wholeHome, ...rooms.flatMap((r) => r.items), ...automationItems, ...computerItems];
+  const items: Item[] = [...wholeHome, ...rooms.flatMap((r) => r.items), ...automationItems, ...computerItems];
   const opened = open && items.find((i) => i.id === open.id);
-  const panel: OpenPanel | null = open?.area ? areaPanel(open.id, open.from, open.area.room, open.area.reading) : open && opened?.body ? { id: opened.id, from: open.from, face: opened.info, tint: TINT, body: opened.body, settings: opened.settings } : null;
+  const panel: OpenPanel | null = open?.area ? areaPanel(open.id, open.from, open.area.room, open.area.reading) : open && opened?.body ? { id: opened.id, from: open.from, face: opened.info, tint: TINT, body: opened.body, settings: opened.settings, width: opened.width } : null;
   const tiles = (list: Item[]) => (
     <Tiles>
       {list.map((i) => (
@@ -212,15 +195,5 @@ function AreaStatus({ area, fresh, hidden, onOpen }: { area?: AreaNow; fresh: bo
         );
       })}
     </div>
-  );
-}
-
-/** 只看的內容：深色面板裡一張可捲的淺色卡。 */
-function InfoPanel({ title, sub, children }: { title: string; sub?: string; children: ReactNode }) {
-  return (
-    <>
-      <PanelTitle title={title} sub={sub} />
-      <div data-control className="mt-5 min-h-0 w-full overflow-y-auto rounded-[24px] bg-white p-4 text-foreground">{children}</div>
-    </>
   );
 }

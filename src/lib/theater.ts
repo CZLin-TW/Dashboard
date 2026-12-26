@@ -1,6 +1,6 @@
 // 劇院 agent（theater-agent repo，跑在 XEON PC 上）的 summary payload 型別。
 // backend 來源：home-butler /api/theater/summary → PC agent 轉送 → theater_agent.py /summary。
-// agent_id = PC hostname，devices 頁用它把劇院區塊掛到對應的 ComputerCard。
+// agent_id = PC hostname，devices 頁用它把劇院區塊掛到對應的電腦面板。
 
 export interface TheaterFlags {
   kef_link: boolean;        // AVR ↔ KEF 喇叭自動連動

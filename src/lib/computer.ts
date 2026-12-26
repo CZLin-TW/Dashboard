@@ -46,7 +46,7 @@ export interface ComputerPC {
   online: boolean;
 }
 
-// Chart 用的歷史點：時間用 ms、key 對齊 ComputerCard 既有的 Recharts dataKey。
+// Chart 用的歷史點：時間用 ms、key 就是 ComputerCharts 的 Recharts dataKey。
 export interface ComputerChartPoint {
   t: number;                   // unix ms
   cpu: number | null;
@@ -103,23 +103,23 @@ export function relativeFromHeartbeat(fromUnixSec: number, toMs: number = Date.n
   return `${h} 小時前回報`;
 }
 
-// 配色簡化：CPU = 深海藍（用量+溫度同色）、GPU = 陶土、RAM／記憶體壓力 = 青綠。
-// SoC 溫度沿用全站「溫度」的陶土色（與環境感測的溫度圖一致）；Mac 的溫度圖只有這一條線。
-// ComputerCard 的數值區塊與 ComputerCharts 的折線共用同一組，兩邊視覺才對得起來——
+// 深色面板上的線色：CPU 藍、GPU 粉、RAM／記憶體壓力青綠。CPU、GPU 的使用率與溫度同色。
+// SoC 溫度與各區域的溫度圖同樣是橘色；Mac 的溫度圖只有這一條線。
+// 面板的大數字與 ComputerCharts 的折線共用同一組，兩邊視覺才對得起來——
 // charts 被拆成非同步 chunk（見 lazy-charts.tsx）後，放在這個不相依 recharts 的 lib
 // 是唯一能同時被兩邊 import 又不會把圖表拉回初始 bundle 的位置。
 export const PC_COLORS = {
-  cpu: "var(--color-chart-humidity)",
-  gpu: "var(--color-chart-temperature)",
-  ram: "var(--color-chart-memory)",
-  soc: "var(--color-chart-temperature)",
-  // 整機功耗是 Mac 才有的獨立一張圖（收在「更多圖表」），用深海藍。
-  power: "var(--color-chart-humidity)",
+  cpu: "#8CC8FF",
+  gpu: "#FF9DB5",
+  ram: "#7CE3D8",
+  soc: "#FFB46B",
+  // 整機功耗是 Mac 才有的獨立一張圖（收在「更多圖表」）。
+  power: "#F4F1E8",
 } as const;
 
-/** Missing or invalid metrics are unavailable, never zero or a unit-bearing placeholder. */
-export function formatComputerMetric(value: number | null | undefined, unit: "%" | "°C"): string {
-  return value == null || !Number.isFinite(value) ? "unavailable" : `${Math.round(value)}${unit}`;
+/** Missing or invalid metrics are a dash, never zero or a unit-bearing placeholder. */
+export function formatComputerMetric(value: number | null | undefined, unit: "%" | "°"): string {
+  return value == null || !Number.isFinite(value) ? "—" : `${Math.round(value)}${unit}`;
 }
 
 export function validSocTemperature(value: unknown): number | null {
@@ -137,12 +137,12 @@ export function powerAxisMax(points: { power: number | null }[]): number {
 }
 
 /** Severity is independent of the continuous numeric reading. */
-export function memoryPressureDisplay(level: unknown): { label: string; color: string } {
+export function memoryPressureLabel(level: unknown): string {
   switch (level) {
-    case "normal": return { label: "正常", color: "text-emerald-700 dark:text-emerald-400" };
-    case "warning": return { label: "警告", color: "text-amber-700 dark:text-amber-400" };
-    case "critical": return { label: "嚴重", color: "text-red-700 dark:text-red-400" };
-    default: return { label: "未知", color: "text-mute" };
+    case "normal": return "正常";
+    case "warning": return "警告";
+    case "critical": return "嚴重";
+    default: return "未知";
   }
 }
 
@@ -207,5 +207,5 @@ export function watchdogStateLabel(state: WatchdogState): string {
 }
 
 export function watchdogDotClass(state: WatchdogState): string {
-  return state === "ok" ? "bg-fresh" : state === "paused" ? "bg-amber-500" : state === "down" ? "bg-red-500" : "bg-mute";
+  return state === "ok" ? "bg-[#33AD59]" : state === "paused" ? "bg-amber-500" : state === "down" ? "bg-red-500" : "bg-mute";
 }

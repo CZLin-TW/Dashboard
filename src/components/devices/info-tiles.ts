@@ -1,6 +1,6 @@
 import { AppWindow, Clapperboard, Cpu, House, ImageIcon } from "lucide-react";
 import type { TileInfo } from "@/components/ui/tile";
-import { memoryPressureDisplay, relativeFromHeartbeat, validSocTemperature, watchdogSummary, watchdogViews, type ComputerPC } from "@/lib/computer";
+import { memoryPressureLabel, relativeFromHeartbeat, validSocTemperature, watchdogSummary, watchdogViews, type ComputerPC } from "@/lib/computer";
 import { automationTimeLabel, automationView, type HaAutomationLog } from "@/lib/home-assistant";
 import { THEATER_TV_STATE_LABELS, type TheaterSummary } from "@/lib/theater";
 import { BATTERY_LOW, frameTimeLabel } from "@/lib/eink-frame";
@@ -53,6 +53,6 @@ export function computerTile(pc: ComputerPC): TileInfo {
   const watchdogs = watchdogSummary(watchdogViews(pc.current?.watchdogs, pc.online) ?? []);
   if (watchdogs && watchdogs.state !== "ok") return { ...base, on: true, text: reading, note: watchdogs.text.replace(/^背景服務：/, ""), alert: true };
   const level = pc.current?.memory_pressure?.level;
-  if (level === "warning" || level === "critical") return { ...base, on: true, text: reading, note: `記憶體壓力${memoryPressureDisplay(level).label}`, alert: true };
+  if (level === "warning" || level === "critical") return { ...base, on: true, text: reading, note: `記憶體壓力${memoryPressureLabel(level)}`, alert: true };
   return { ...base, on: true, text: reading || "在線" };
 }

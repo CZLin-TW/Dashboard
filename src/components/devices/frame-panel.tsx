@@ -1,11 +1,13 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { PickRow } from "@/components/lists/fields";
-import { Row, Toggle } from "@/components/ui/sheet";
+import { ChevronsUpDown } from "lucide-react";
+import { openPicker } from "@/components/lists/fields";
+import { PanelTitle } from "@/components/ui/panel";
+import { Toggle } from "@/components/ui/sheet";
 import { send, type EinkFrame } from "@/lib/api";
-import { frameTimeLabel, oldWakeUp, timesReady } from "@/lib/eink-frame";
-import { failureText } from "./control";
+import { frameTimeLabel, nextUpdate, oldWakeUp, timesReady } from "@/lib/eink-frame";
+import { failureText, Notice } from "./control";
 
 /** 電子相框：每天幾點把天氣預報換上去。遙控器只能看（`editable` 為 false）。 */
 export function FramePanel({ frame, editable, onChanged }: { frame: EinkFrame; editable: boolean; onChanged: () => Promise<unknown> }) {
@@ -38,30 +40,52 @@ export function FramePanel({ frame, editable, onChanged }: { frame: EinkFrame; e
   }
 
   return (
-    <div className="-my-3">
-      <div className="divide-y divide-line/70">
-        <Row label="顯示天氣" value={editable ? undefined : frame.enabled ? "開啟" : "關閉"}>
-          {editable && <Toggle label="顯示天氣" on={frame.enabled} disabled={busy} onChange={(enabled) => void save({ enabled, times: frame.times })} />}
-        </Row>
-        {times.map((time, i) => {
-          const label = times.length > 1 ? `更新時間 ${i + 1}` : "更新時間";
-          return editable
-            ? <PickRow key={i} label={label} type="time" text={time} value={time} onChange={(v) => setDraft(times.map((t, n) => n === i ? v : t))} />
-            : <Row key={i} label={label} value={time} />;
-        })}
-        <Row label="上次更新" value={frame.shown_at !== null ? frameTimeLabel(frame.shown_at) : "還沒有"} />
-        {frame.battery !== null && <Row label="電量" value={`${frame.battery}%`} />}
+    <>
+      <PanelTitle title="電子相框" sub={frame.battery !== null ? `電量 ${frame.battery}%` : undefined} />
+      <div className="flex w-full flex-1 flex-col items-center justify-center sm:py-7">
+        <p className="num text-[56px] font-semibold leading-none tracking-tight">{frame.enabled ? nextUpdate(frame) ?? "—" : "關閉"}</p>
+        {frame.enabled && <p className="mt-3 text-[17px] text-white/75">下次更新</p>}
+        <p className="num mt-1 text-[15px] text-white/65">{frame.shown_at !== null ? `上次 ${frameTimeLabel(frame.shown_at)}` : "還沒更新過"}</p>
       </div>
-      {changed && (
-        <div className="flex gap-3 py-3">
-          <button type="button" onClick={() => setDraft(null)} disabled={busy} className="h-11 flex-1 rounded-full bg-elevated text-[15px] disabled:opacity-40">取消</button>
-          <button type="button" onClick={() => void save({ enabled: frame.enabled, times })} disabled={busy || !timesReady(times)}
-            className="h-11 flex-1 rounded-full bg-cool text-[15px] font-semibold text-white disabled:opacity-40">儲存時間</button>
+      <div className="flex w-full shrink-0 flex-wrap gap-3">
+        {times.map((time, i) => (
+          <TimePill key={i} label={times.length > 1 ? `更新時間 ${i + 1}` : "更新時間"} value={time}
+            onChange={editable ? (v) => setDraft(times.map((t, n) => (n === i ? v : t))) : undefined} />
+        ))}
+      </div>
+      <div data-control className="mt-3 flex h-14 w-full shrink-0 items-center justify-between rounded-full bg-black/28 pl-5 pr-3 text-[16px] font-semibold">
+        顯示天氣
+        {editable ? <Toggle label="顯示天氣" on={frame.enabled} disabled={busy} onChange={(enabled) => void save({ enabled, times: frame.times })} />
+          : <span className="pr-2 font-normal text-white/75">{frame.enabled ? "開啟" : "關閉"}</span>}
+      </div>
+      <div className="mt-3 flex min-h-[20px] shrink-0 flex-col items-center gap-2">
+        {waking && !changed && <Notice>相框 {waking} 醒來後改用新的時間</Notice>}
+        {frame.late && <Notice>相框沒有按時更新，請用相框的 App 叫醒它，並確認電量與 Wi‑Fi</Notice>}
+        <Notice>{failure}</Notice>
+      </div>
+      {editable && (
+        <div className="mt-3 flex h-[52px] w-full shrink-0 items-center justify-center gap-3">
+          {changed && (
+            <>
+              <button type="button" data-control onClick={() => setDraft(null)} disabled={busy} className="h-[52px] rounded-full bg-black/28 px-7 text-[16px] font-semibold disabled:opacity-40">取消</button>
+              <button type="button" data-control onClick={() => void save({ enabled: frame.enabled, times })} disabled={busy || !timesReady(times)}
+                className="h-[52px] rounded-full bg-white px-7 text-[16px] font-semibold text-[#22282B] disabled:opacity-60">儲存時間</button>
+            </>
+          )}
         </div>
       )}
-      {waking && !changed && <p role="status" className="py-3 text-[13px] text-mute">相框 {waking} 醒來後改用新的時間</p>}
-      {frame.late && <p role="alert" className="py-3 text-[14px] text-warm">相框沒有按時更新，請用相框的 App 叫醒它，並確認電量與 Wi‑Fi</p>}
-      {failure && <p role="alert" className="py-3 text-[14px] text-warm">{failure}</p>}
-    </div>
+    </>
+  );
+}
+
+/** 和 `SelectPill` 同樣的樣子，點了開系統的時間選單；沒有 `onChange` 就是只能看。 */
+function TimePill({ label, value, onChange }: { label: string; value: string; onChange?: (v: string) => void }) {
+  return (
+    <label data-control className="relative flex h-14 min-w-0 flex-[1_1_40%] items-center justify-between rounded-full bg-black/28 pl-5 pr-4 focus-within:outline-2 focus-within:outline-white/60">
+      <span className="flex min-w-0 flex-col leading-tight"><span className="text-[12px] text-white/60">{label}</span><span className="num text-[16px] font-semibold">{value || "—"}</span></span>
+      {onChange && <ChevronsUpDown className="h-[18px] w-[18px] shrink-0 text-white/80" />}
+      {onChange && <input type="time" aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} onClick={openPicker}
+        className="absolute inset-0 h-full w-full cursor-pointer text-[16px] text-black opacity-0" />}
+    </label>
   );
 }

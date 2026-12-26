@@ -10,7 +10,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { ChartFrame, FRAME } from "@/components/devices/chart-frame";
+import { AXIS, ChartFrame, FRAME, GRID, TICK, TOOLTIP } from "@/components/devices/chart-frame";
 import { type SensorChartPoint, type SensorHistoryRaw, dayTicks, hhmm, toSensorChartHistory } from "@/lib/sensor";
 import type { AcSegment } from "@/lib/ac";
 import { MODE_COLOR } from "@/components/devices/ac-panel";
@@ -21,7 +21,6 @@ import type { DehumOnSegment } from "@/lib/dehumidifier";
 // 「實心 vs 斜紋」的材質差異辨識（與顏色無關）。顏色和空調、除濕機面板上的一致。
 const DEHUM_PATTERN_ID = "dehum-hatch";
 const DEHUM = "#5FD0C6";
-const TICK = { fontSize: 13, fill: "rgba(255,255,255,0.65)" };
 
 interface SubChartProps {
   data: SensorChartPoint[];
@@ -45,7 +44,7 @@ function SubChart({ data, ticks, yTicks, dataKey, color, unit, domain, acSegment
             <line x1="0" y1="0" x2="0" y2="6" stroke={DEHUM} strokeWidth="1.6" strokeOpacity={0.6} />
           </pattern>
         </defs>
-        <CartesianGrid stroke="rgba(255,255,255,0.14)" vertical={false} />
+        <CartesianGrid stroke={GRID} vertical={false} />
         {/* AC on 區段背景色塊（畫在 grid 之後、line 之前，視覺在 line 底下）。
             ifOverflow="hidden"：跨越可視時間邊界的 AC 段裁切到 chart 區內，不
             溢出到 Y 軸標籤區。data 短時（新 sensor 累積中）尤其重要。 */}
@@ -78,7 +77,7 @@ function SubChart({ data, ticks, yTicks, dataKey, color, unit, domain, acSegment
           ticks={ticks}
           tickFormatter={hhmm}
           tick={TICK}
-          stroke="rgba(255,255,255,0.3)"
+          stroke={AXIS}
           tickLine={false}
           height={FRAME.axis}
         />
@@ -92,12 +91,7 @@ function SubChart({ data, ticks, yTicks, dataKey, color, unit, domain, acSegment
           width={FRAME.left}
         />
         <Tooltip
-          contentStyle={{
-            background: "rgba(30,35,38,0.92)",
-            border: "none",
-            borderRadius: 14,
-            fontSize: 15,
-          }}
+          contentStyle={TOOLTIP}
           labelFormatter={(t) => hhmm(Number(t))}
           formatter={(v) => [`${v}${unit}`, null]}
           separator=""

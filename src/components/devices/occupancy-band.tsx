@@ -22,7 +22,7 @@ export function OccupancyBand({ spans }: { spans: OccupancySpan[] }) {
   };
   const kinds = [true, false, null].filter((kind) => spans.some((s) => s.occupied === kind));
   return (
-    <ChartFrame short legend={
+    <ChartFrame size="band" legend={
       picked ? <span className="num font-medium text-white">{hhmm(picked.from)}–{hhmm(picked.to)} {label(picked.occupied)}</span>
         : kinds.map((kind) => (
           <span key={label(kind)} className="inline-flex items-center gap-1">

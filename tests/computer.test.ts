@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { formatComputerMetric, toChartHistory, validSocTemperature, memoryPressureDisplay, validMemoryPressure, memoryPressureColor, validSystemPower, powerAxisMax, watchdogViews, watchdogSummary } from "../src/lib/computer";
+import { formatComputerMetric, toChartHistory, validSocTemperature, memoryPressureLabel, validMemoryPressure, memoryPressureColor, validSystemPower, powerAxisMax, watchdogViews, watchdogSummary } from "../src/lib/computer";
 
 test("computer metrics distinguish unavailable from real zero and preserve history gaps", () => {
   for (const value of [null, undefined, NaN, Infinity]) {
-    assert.equal(formatComputerMetric(value, "°C"), "unavailable");
+    assert.equal(formatComputerMetric(value, "°"), "—");
   }
   assert.equal(formatComputerMetric(0, "%"), "0%");
-  assert.equal(formatComputerMetric(42.4, "°C"), "42°C");
+  assert.equal(formatComputerMetric(42.4, "°"), "42°");
   const point = { t: 1000, cpu_pct: 0, ram_pct: 50, gpu_pct: null, cpu_temp_c: null, gpu_temp_c: null };
   const result = toChartHistory([point, { ...point, t: 1200 }]);
   assert.equal(result.length, 3);
@@ -30,11 +30,11 @@ test("SoC hotspot charts as its own series; invalid values and gaps are unavaila
 
 test("continuous pressure is independent of severity and RAM, preserving unknowns and gaps", () => {
   for (const [level, label, color] of [["normal", "正常", "#10b981"], ["warning", "警告", "#f59e0b"], ["critical", "嚴重", "#ef4444"]] as const) {
-    assert.equal(memoryPressureDisplay(level).label, label);
+    assert.equal(memoryPressureLabel(level), label);
     assert.equal(memoryPressureColor(level), color);
   }
   for (const invalid of [null, undefined, 0, 1, true, "50%", "green"]) {
-    assert.equal(memoryPressureDisplay(invalid).label, "未知");
+    assert.equal(memoryPressureLabel(invalid), "未知");
     assert.equal(memoryPressureColor(invalid), "#94a3b8");
   }
   for (const bad of [null, undefined, true, "37", -1, 101, 37.5, NaN, Infinity]) assert.equal(validMemoryPressure(bad), null);

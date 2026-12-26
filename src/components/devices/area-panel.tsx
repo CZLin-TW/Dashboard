@@ -69,13 +69,16 @@ export function AreaPanel({ title, room, reading, now, page, history, historyAt 
   return (
     <>
       <PanelTitle title={title} />
-      <div className="mb-6 mt-2 flex shrink-0 flex-col items-center">
-        <p className="num text-[76px] font-semibold leading-none tracking-tight">
-          {now === null ? "—" : readingText(reading, now)}{reading === "co2" && now !== null && <span className="ml-1.5 text-[24px] text-white/75">ppm</span>}
-        </p>
-        <p className="num mt-3 min-h-[26px] text-[17px] text-white/75">{sub}</p>
+      {/* 手機上數字和圖放在一起、置中；圖不撐滿整個畫面。 */}
+      <div className="my-auto flex min-h-0 w-full flex-col items-center">
+        <div className="mb-6 mt-2 flex shrink-0 flex-col items-center">
+          <p className="num text-[76px] font-semibold leading-none tracking-tight">
+            {now === null ? "—" : readingText(reading, now)}{reading === "co2" && now !== null && <span className="ml-1.5 text-[24px] text-white/75">ppm</span>}
+          </p>
+          <p className="num mt-3 min-h-[26px] text-[17px] text-white/75">{sub}</p>
+        </div>
+        {chart ?? <p className="py-10 text-[15px] text-white/75">還沒有 24 小時的資料</p>}
       </div>
-      {chart ?? <p className="py-10 text-[15px] text-white/75">還沒有 24 小時的資料</p>}
     </>
   );
 }

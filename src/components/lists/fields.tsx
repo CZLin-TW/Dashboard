@@ -10,7 +10,7 @@ import { Group, Row, Toggle } from "@/components/ui/sheet";
 import { C } from "@/components/ui/tile";
 
 const PLAIN = { background: "#F0EEE8", color: "#4C5450" } as const;
-const openPicker = (e: React.MouseEvent<HTMLInputElement>) => { try { e.currentTarget.showPicker(); } catch { /* 舊瀏覽器自己會開 */ } };
+export const openPicker = (e: React.MouseEvent<HTMLInputElement>) => { try { e.currentTarget.showPicker(); } catch { /* 舊瀏覽器自己會開 */ } };
 
 /** 新增那一行下面的快捷鈕。按下去不搶走輸入框的焦點，手機鍵盤才不會收起來。 */
 export function Chip({ children, on, accent, onClick }: { children: ReactNode; on: boolean; accent: string; onClick: () => void }) {

@@ -132,10 +132,22 @@ export function PanelTitle({ title, sub }: { title: string; sub?: string }) {
   return <div className="text-center"><p className="text-[26px] font-bold leading-tight">{title}</p><p className="mt-1 min-h-[24px] text-[17px] text-white/70">{sub}</p></div>;
 }
 
-/** 主面板上的一行排程；點了進齒輪頁。 */
-export function ScheduleLine({ children }: { children: ReactNode }) {
+/** 主面板上的一行摘要（下一個排程、背景服務）；點了進齒輪頁。 */
+export function SettingsLine({ children }: { children: ReactNode }) {
   const open = useContext(OpenSettings);
-  return <button type="button" data-control data-schedule onClick={open} className="flex items-center gap-1 rounded-full px-4 py-2 text-[15px] text-white/80">{children}<ChevronRight className="h-4 w-4" /></button>;
+  return <button type="button" data-control data-settings-line onClick={open} className="flex items-center gap-1 rounded-full px-4 py-2 text-[15px] text-white/80">{children}<ChevronRight className="h-4 w-4" /></button>;
+}
+
+/** 並排的現在值，例如 CPU、GPU、溫度。`color` 是它在圖上的線色。 */
+export function Stat({ label, value, sub, color }: { label: string; value: string; sub?: string; color?: string }) {
+  return (
+    <div className="flex min-w-0 flex-1 flex-col items-center">
+      <p className="num text-[36px] font-semibold leading-none tracking-tight sm:text-[46px]">{value}</p>
+      <p className="mt-2.5 flex items-center gap-1.5 text-[15px] text-white/75">
+        {color && <span className="h-2.5 w-2.5 rounded-full" style={{ background: color }} />}{label}{sub && <span className="num">{sub}</span>}
+      </p>
+    </div>
+  );
 }
 
 const START = 135, SWEEP = 270;
