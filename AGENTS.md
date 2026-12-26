@@ -199,6 +199,8 @@ Vercel 推 `main` 就建置並部署，**不會等 GitHub 的 CI**。所以 `ver
 - **手機的狀態列**（`components/ui/status-bar.tsx`）：主畫面 App 的時間、電量那一條不屬於網頁，疊層蓋不到，所以打開時改 `theme-color`、關掉還原，
   後面的頁面變暗用時間（`STATUS_FADE`）漸變，面板的顏色則照面板上緣的位置（`useStatusCover`）：到頂才變、離開就還原。照時間變會在收合時留下一條深色帶。
   新的全螢幕疊層要呼叫 `useStatusBar`，會移動到頂的再加 `useStatusCover`；換頁時 Next 會換掉 `theme-color` 標籤，要現找、不要留著。改了面板底色，`STATUS` 的顏色要跟著改。桌面瀏覽器與模擬器看不到效果，要在 iPhone 上確認。
+- **App 圖示**的原稿是 `docs/icon.svg`，`public/icons/` 的四張 PNG 由它輸出：`apple-touch-icon` 與 `icon-maskable-512` 要滿版、不透明、不切圓角（手機自己會切），
+  另外兩張切好圓角、角落透明。iPhone 已加到主畫面的不會自己更新，要刪掉重加。
 - 正常時不顯示「由 HA 管理」「幾秒前更新」這類說明，只在異常時出現。
 
 使用者看過後不採用、不要再提：首頁的狀態膠囊、常用設備與釘選、電腦側邊欄、待辦分類篩選、照片背景、兩戶庫存混在一起、戶別放進帳號選單。

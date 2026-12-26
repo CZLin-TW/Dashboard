@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="ground" x1="0" y1="0" x2="0.35" y2="1"><stop offset="0" stop-color="#FFFEFA"/><stop offset="1" stop-color="#EAE6DC"/></linearGradient>
+    <linearGradient id="house" x1="0" y1="0" x2="0.35" y2="1"><stop offset="0" stop-color="#3F7490"/><stop offset="1" stop-color="#28495B"/></linearGradient>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#ground)"/>
+  <path d="M512 262 L782 492 V752 H242 V492 Z" fill="url(#house)" stroke="url(#house)" stroke-width="84" stroke-linejoin="round"/>
+  <rect x="412" y="500" width="200" height="200" rx="44" fill="#F2B416"/>
+</svg>
