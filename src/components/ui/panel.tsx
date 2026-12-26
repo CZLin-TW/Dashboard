@@ -5,7 +5,7 @@ import { AnimatePresence, motion, useIsPresent, useReducedMotion } from "motion/
 import { ChevronRight, ChevronsUpDown, Settings, type LucideIcon } from "lucide-react";
 import { useOverlay } from "@/hooks/use-overlay";
 import { SheetTitle, SPRING } from "./sheet";
-import { OnPanel, STATUS, STATUS_FADE, useStatusBar } from "./status-bar";
+import { OnPanel, STATUS, STATUS_FADE, useStatusBar, useStatusCover } from "./status-bar";
 import { TileFace, type Rect, type TileInfo } from "./tile";
 
 function useViewport() {
@@ -64,7 +64,14 @@ function Panel({ panel, onClose }: { panel: OpenPanel; onClose: () => void }) {
   const move = reduce ? { duration: 0 } : SPRING;
 
   useOverlay(present, () => { if (settings) setSettings(false); else onClose(); });
-  useStatusBar(present ? (settings ? STATUS.panelSettings : STATUS.panel) : null);
+  useStatusBar(present ? STATUS.behind : null);
+  const cover = useStatusCover(STATUS.panel);
+  useStatusBar(present && settings ? STATUS.panelSettings : null);
+  // 面板上緣離頂端 20 點時狀態列開始變成面板的顏色，剩 6 點就完全一樣；原本就在頂端的方塊當作從 60 點開始，不然一打開就變色。
+  const follow = (now: number) => {
+    const top = Math.max(from.top, 60) * (to.width - now) / (to.width - from.width || 1);
+    cover(Math.min(1, Math.max(0, (20 - top) / 14)));
+  };
 
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => { root.current?.focus({ preventScroll: true }); }, []);
@@ -80,7 +87,7 @@ function Panel({ panel, onClose }: { panel: OpenPanel; onClose: () => void }) {
         initial={{ ...from, backgroundColor: opening }}
         animate={{ ...to, backgroundColor: "rgba(62,68,72,0.86)" }}
         exit={{ ...from, backgroundColor: closing }}
-        transition={{ ...move, backgroundColor: { duration: 0.24 } }}>
+        transition={{ ...move, backgroundColor: { duration: 0.24 } }} onUpdate={(v) => follow(Number(v.width))}>
         <motion.div className="absolute inset-0" style={{ background: panel.tint }}
           initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }}>
           {phone && <div className="h-40" style={{ background: `linear-gradient(${STATUS.panel}, transparent)` }} />}
