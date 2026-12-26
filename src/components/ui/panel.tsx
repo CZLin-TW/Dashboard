@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type PointerEvent, type ReactNode, type Ref } from "react";
 import { AnimatePresence, motion, useIsPresent, useReducedMotion } from "motion/react";
 import { ChevronRight, ChevronsUpDown, Settings, type LucideIcon } from "lucide-react";
 import { useOverlay } from "@/hooks/use-overlay";
@@ -18,8 +18,24 @@ function useViewport() {
   return size;
 }
 
+/** 量內容的高度；還沒量到是 null。 */
+function useHeight() {
+  const [height, setHeight] = useState<number | null>(null);
+  const ref = useCallback((box: HTMLDivElement | null) => {
+    if (!box) return;
+    const watch = new ResizeObserver(() => setHeight(box.offsetHeight));
+    watch.observe(box);
+    return () => watch.disconnect();
+  }, []);
+  return [ref, height] as const;
+}
+
+/** 設定頁上緣露出的面板高度（電腦）。 */
+const SHEET_TOP = 32;
+
 export interface OpenPanel { id: string; from: Rect; face: TileInfo; body: ReactNode; settings?: (close: () => void) => ReactNode; tint: string;
   /** 畫面類的面板（監視器）在電腦上用寬一點的尺寸。 */ wide?: boolean;
+  /** 電腦上的寬度；高度一律由內容決定。圖表用寬一點的。 */ width?: number;
   /** 不是從方塊、而是從沒有底色的小按鈕展開時，那顆按鈕的樣子。 */ cover?: ReactNode }
 
 export function PanelHost({ panel, onClose, onClosed }: { panel: OpenPanel | null; onClose: () => void; onClosed: () => void }) {
@@ -34,8 +50,14 @@ function Panel({ panel, onClose }: { panel: OpenPanel; onClose: () => void }) {
   const present = useIsPresent();
   const [settings, setSettings] = useState(false);
   const phone = w < 640;
-  const width = phone ? w : panel.wide ? Math.min(1040, w - 64) : 460;
-  const height = phone ? h : Math.min(panel.wide ? width * 0.5625 + 170 : 740, h - 64);
+  const width = phone ? w : Math.min(panel.wide ? 1040 : panel.width ?? 460, w - 64);
+  // 手機是整個畫面；電腦上監視器照畫面比例，其他的內容多高就多高，到上限才在裡面捲動；設定頁比面板高時跟著長高。
+  const limit = phone ? h : Math.min(panel.wide ? width * 0.5625 + 170 : 740, h - 64);
+  const fit = !phone && !panel.wide;
+  const [inner, content] = useHeight();
+  const [sheet, sheetContent] = useHeight();
+  const wanted = settings ? Math.max(content ?? 0, (sheetContent ?? 0) + SHEET_TOP) : content;
+  const height = fit && wanted !== null ? Math.min(wanted, limit) : limit;
   const to = { left: (w - width) / 2, top: (h - height) / 2, width, height, borderRadius: phone ? 0 : 40 };
   const from = { ...panel.from, borderRadius: 22 };
   const [opening, closing] = panel.cover ? ["rgba(255,255,255,0)", "rgba(255,255,255,0)"] : ["rgba(255,255,255,1)", panel.face.on ? "rgba(255,255,255,1)" : "rgba(231,228,220,1)"];
@@ -67,8 +89,8 @@ function Panel({ panel, onClose }: { panel: OpenPanel; onClose: () => void }) {
           initial={{ opacity: 1 }} animate={{ opacity: 0 }} exit={{ opacity: 1 }} transition={{ duration: 0.16 }}>
           {panel.cover ?? <TileFace {...panel.face} />}
         </motion.div>
-        <motion.div className="absolute flex flex-col items-center px-6"
-          style={{ width, height, left: "50%", marginLeft: -width / 2, top: 0, paddingTop: phone ? 48 : 36, paddingBottom: phone ? 44 : 28 }}
+        <motion.div ref={inner} className="absolute flex flex-col items-center px-6"
+          style={{ width, height: fit ? undefined : limit, maxHeight: limit, left: "50%", marginLeft: -width / 2, top: 0, paddingTop: phone ? 48 : 36, paddingBottom: phone ? 44 : 28 }}
           initial={{ opacity: 0, scale: 0.86 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.86, transition: { duration: 0.12 } }}
           transition={{ duration: 0.26, delay: reduce ? 0 : 0.1 }}>
           <OpenSettings.Provider value={() => setSettings(true)}>{panel.body}</OpenSettings.Provider>
@@ -82,7 +104,7 @@ function Panel({ panel, onClose }: { panel: OpenPanel; onClose: () => void }) {
         </motion.div>
         <AnimatePresence>
           {settings && panel.settings && (
-            <SettingsLayer phone={phone} onClose={() => setSettings(false)}>
+            <SettingsLayer phone={phone} sheet={sheet} onClose={() => setSettings(false)}>
               <SheetTitle title={panel.face.title} sub={[panel.face.value, panel.face.text].filter(Boolean).join(" ")} onClose={() => setSettings(false)} />
               <OnPanel value>{panel.settings(() => setSettings(false))}</OnPanel>
             </SettingsLayer>
@@ -94,14 +116,14 @@ function Panel({ panel, onClose }: { panel: OpenPanel; onClose: () => void }) {
 }
 
 /** 收合途中不擋點擊，才能馬上再點空白處關掉面板。 */
-function SettingsLayer({ phone, onClose, children }: { phone: boolean; onClose: () => void; children: ReactNode }) {
+function SettingsLayer({ phone, sheet, onClose, children }: { phone: boolean; sheet: Ref<HTMLDivElement>; onClose: () => void; children: ReactNode }) {
   const present = useIsPresent();
   const reduce = useReducedMotion();
   return (
     <motion.div data-control className="absolute inset-0 z-10 bg-black/30" style={{ pointerEvents: present ? undefined : "none" }} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
       initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-      <motion.div className={`absolute inset-x-0 bottom-0 overflow-y-auto rounded-t-[34px] bg-background px-5 pb-10 pt-5 text-foreground ${phone ? "top-14" : "top-8"}`}
-        initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }} transition={reduce ? { duration: 0 } : SPRING}>{children}</motion.div>
+      <motion.div className={`absolute inset-x-0 bottom-0 overflow-y-auto rounded-t-[34px] bg-background text-foreground ${phone ? "top-14" : ""}`} style={phone ? undefined : { top: SHEET_TOP }}
+        initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }} transition={reduce ? { duration: 0 } : SPRING}><div ref={sheet} className="px-5 pb-10 pt-5">{children}</div></motion.div>
     </motion.div>
   );
 }

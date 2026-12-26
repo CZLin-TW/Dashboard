@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { FRAME_HEIGHT } from "./chart-frame";
+import { ChartFrame } from "./chart-frame";
 
 /**
  * 所有用到 recharts 的元件統一從這裡以 next/dynamic 載入。
@@ -31,7 +31,7 @@ function ChartFallback({ height }: { height: number }) {
 /** 一個區域的溫度、濕度或 CO2，一次一張。 */
 export const SensorChart = dynamic(
   () => import("./sensor-chart").then((m) => m.SensorChart),
-  { ssr: false, loading: () => <ChartFallback height={FRAME_HEIGHT} /> },
+  { ssr: false, loading: () => <ChartFrame /> },
 );
 
 /** 除濕機自動模式的 24h 濕度線（只在 auto_mode=ON 時 render）。 */

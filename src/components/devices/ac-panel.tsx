@@ -9,7 +9,7 @@ import { send, type Ac, type DevicesPage } from "@/lib/api";
 import { optionValue } from "@/lib/devices";
 import { schedulesFor } from "@/lib/schedule";
 
-const MODE_COLOR: Record<string, string> = { 冷氣: C.blue, 暖氣: C.orange, 除濕: C.teal, 送風: "#7FA3B8", 自動: C.green };
+export const MODE_COLOR: Record<string, string> = { 冷氣: C.blue, 暖氣: C.orange, 除濕: C.teal, 送風: "#7FA3B8", 自動: C.green };
 const MODE_ICON = { 冷氣: Snowflake, 暖氣: Flame, 送風: Wind } as Record<string, typeof AirVent>;
 
 export function acTile(ac: Ac, page: DevicesPage): TileInfo {
@@ -84,7 +84,7 @@ export function AcPanel({ ac, page, onChanged }: { ac: Ac; page: DevicesPage; on
   return (
     <>
       <PanelTitle title={ac.name} sub={roomTemperature !== undefined ? `目前 ${roomTemperature.toFixed(1)}°` : undefined} />
-      <div className="flex w-full flex-1 items-center justify-center">
+      <div className="flex w-full flex-1 items-center justify-center sm:py-5">
         <Ring
           min={range.min} max={range.max} value={shown.temperature} color={MODE_COLOR[modeLabel] ?? C.blue}
           current={roomTemperature} off={off || !ac.available} label={`${ac.name}溫度`}

@@ -6,14 +6,6 @@ export interface AcSegment {
   mode: string;
 }
 
-/** AC mode 對應到色塊填色（CSS 變數，半透明在 ReferenceArea 端設）。 */
-export function modeColor(mode: string): string {
-  if (mode === "冷氣") return "var(--color-cool)";
-  if (mode === "暖氣") return "var(--color-amber)";
-  if (mode === "除濕") return "var(--color-fresh)";
-  return "var(--color-mute)";        // 送風 / 自動 / 其他
-}
-
 /** home-butler `GET /api/ac/auto-off` 的單台回應。`problems` 起的欄位是後端對 Sheet
  *  兩個儲存格的解讀，舊版後端沒有；沒有就不顯示設定摘要。 */
 export interface AcAutoOff {

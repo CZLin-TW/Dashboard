@@ -13,12 +13,15 @@ import {
 import { ChartFrame, FRAME } from "@/components/devices/chart-frame";
 import { type SensorChartPoint, type SensorHistoryRaw, dayTicks, hhmm, toSensorChartHistory } from "@/lib/sensor";
 import type { AcSegment } from "@/lib/ac";
-import { modeColor } from "@/lib/ac";
+import { MODE_COLOR } from "@/components/devices/ac-panel";
+import { C } from "@/components/ui/tile";
 import type { DehumOnSegment } from "@/lib/dehumidifier";
 
 // 除濕機 on 區段用的斜紋 pattern id。空調維持實心色塊、除濕機用斜紋，兩者重疊時靠
-// 「實心 vs 斜紋」的材質差異辨識（與顏色無關）。fresh 綠 = 設計系統的除濕機代表色。
+// 「實心 vs 斜紋」的材質差異辨識（與顏色無關）。顏色和空調、除濕機面板上的一致。
 const DEHUM_PATTERN_ID = "dehum-hatch";
+const DEHUM = "#5FD0C6";
+const TICK = { fontSize: 13, fill: "rgba(255,255,255,0.65)" };
 
 interface SubChartProps {
   data: SensorChartPoint[];
@@ -34,15 +37,15 @@ interface SubChartProps {
 
 function SubChart({ data, ticks, yTicks, dataKey, color, unit, domain, acSegments, dehumSegments }: SubChartProps) {
   return (
-    <ResponsiveContainer width="100%" height={FRAME.height}>
+    <ResponsiveContainer width="100%" height="100%">
       <LineChart data={data} margin={{ top: FRAME.top, right: FRAME.right, left: 0, bottom: 0 }}>
         <defs>
           {/* 除濕機 on 區段的斜紋（45°）。底色全透明，只有線條；線條明顯但仍讓溫濕度折線可讀。 */}
           <pattern id={DEHUM_PATTERN_ID} patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)">
-            <line x1="0" y1="0" x2="0" y2="6" stroke="var(--color-fresh)" strokeWidth="1.6" strokeOpacity={0.55} />
+            <line x1="0" y1="0" x2="0" y2="6" stroke={DEHUM} strokeWidth="1.6" strokeOpacity={0.6} />
           </pattern>
         </defs>
-        <CartesianGrid stroke="var(--color-line)" strokeDasharray="3 3" vertical={false} />
+        <CartesianGrid stroke="rgba(255,255,255,0.14)" vertical={false} />
         {/* AC on 區段背景色塊（畫在 grid 之後、line 之前，視覺在 line 底下）。
             ifOverflow="hidden"：跨越可視時間邊界的 AC 段裁切到 chart 區內，不
             溢出到 Y 軸標籤區。data 短時（新 sensor 累積中）尤其重要。 */}
@@ -51,8 +54,8 @@ function SubChart({ data, ticks, yTicks, dataKey, color, unit, domain, acSegment
             key={`ac-${i}`}
             x1={seg.startT}
             x2={seg.endT}
-            fill={modeColor(seg.mode)}
-            fillOpacity={0.18}
+            fill={MODE_COLOR[seg.mode] ?? C.gray}
+            fillOpacity={0.2}
             strokeOpacity={0}
             ifOverflow="hidden"
           />
@@ -74,24 +77,26 @@ function SubChart({ data, ticks, yTicks, dataKey, color, unit, domain, acSegment
           domain={["dataMin", "dataMax"]}
           ticks={ticks}
           tickFormatter={hhmm}
-          tick={{ fontSize: 10, fill: "var(--color-mute)" }}
-          stroke="var(--color-line)"
+          tick={TICK}
+          stroke="rgba(255,255,255,0.3)"
+          tickLine={false}
           height={FRAME.axis}
         />
         <YAxis
           domain={domain}
           ticks={yTicks}
           interval={0}
-          tick={{ fontSize: 10, fill: "var(--color-mute)" }}
-          stroke="var(--color-line)"
+          tick={TICK}
+          axisLine={false}
+          tickLine={false}
           width={FRAME.left}
         />
         <Tooltip
           contentStyle={{
-            background: "var(--color-surface)",
-            border: "1px solid var(--color-line)",
-            borderRadius: 10,
-            fontSize: 12,
+            background: "rgba(30,35,38,0.92)",
+            border: "none",
+            borderRadius: 14,
+            fontSize: 15,
           }}
           labelFormatter={(t) => hhmm(Number(t))}
           formatter={(v) => [`${v}${unit}`, null]}
@@ -101,7 +106,8 @@ function SubChart({ data, ticks, yTicks, dataKey, color, unit, domain, acSegment
           type="monotone"
           dataKey={dataKey}
           stroke={color}
-          strokeWidth={2}
+          strokeWidth={3}
+          strokeLinecap="round"
           dot={false}
           isAnimationActive={false}
         />
@@ -125,9 +131,9 @@ function makeYTicks(domain: [number, number], step: number): number[] {
 export type Metric = "temperature" | "humidity" | "co2";
 
 const METRICS = {
-  temperature: { dataKey: "temp", unit: "°C", color: "var(--color-chart-temperature)", step: ([lo, hi]: [number, number]) => (hi - lo <= 8 ? 1 : 2) },
-  humidity: { dataKey: "humidity", unit: "%", color: "var(--color-chart-humidity)", step: () => 5 },
-  co2: { dataKey: "co2", unit: " ppm", color: "var(--color-chart-co2)", step: () => 200 },
+  temperature: { dataKey: "temp", unit: "°C", color: "#FFB46B", step: ([lo, hi]: [number, number]) => (hi - lo <= 8 ? 1 : 2) },
+  humidity: { dataKey: "humidity", unit: "%", color: "#7CE3D8", step: () => 5 },
+  co2: { dataKey: "co2", unit: " ppm", color: "#F4F1E8", step: () => 200 },
 } as const;
 
 interface Props {
@@ -145,7 +151,7 @@ export function SensorChart({ metric, history, domain, acSegments, dehumSegments
   const { dataKey, unit, color, step } = METRICS[metric];
   const data = toSensorChartHistory(history);
   if (data.length === 0) {
-    return <p className="px-1 text-xs text-mute">等待資料累積...</p>;
+    return <p className="text-[15px] text-white/75">還沒有 24 小時的資料</p>;
   }
 
   const hasAc = (acSegments?.length ?? 0) > 0;
@@ -156,7 +162,7 @@ export function SensorChart({ metric, history, domain, acSegments, dehumSegments
       <>
         {hasAc && (
           <span className="inline-flex items-center gap-1">
-            <span className="inline-block h-2.5 w-3.5 rounded-[2px]" style={{ background: "var(--color-cool)", opacity: 0.45 }} />
+            <span className="inline-block h-2.5 w-3.5 rounded-[2px]" style={{ background: MODE_COLOR[acSegments![0].mode] ?? C.gray, opacity: 0.5 }} />
             空調
           </span>
         )}
@@ -166,7 +172,7 @@ export function SensorChart({ metric, history, domain, acSegments, dehumSegments
             <svg width="14" height="10" style={{ display: "block" }}>
               <defs>
                 <pattern id={`${DEHUM_PATTERN_ID}-legend`} patternUnits="userSpaceOnUse" width="5" height="5" patternTransform="rotate(45)">
-                  <line x1="0" y1="0" x2="0" y2="5" stroke="var(--color-fresh)" strokeWidth="1.6" strokeOpacity={0.8} />
+                  <line x1="0" y1="0" x2="0" y2="5" stroke={DEHUM} strokeWidth="1.6" />
                 </pattern>
               </defs>
               <rect width="14" height="10" rx="2" fill={`url(#${DEHUM_PATTERN_ID}-legend)`} />

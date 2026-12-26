@@ -115,7 +115,7 @@ export function DehumidifierPanel({ unit, page, onChanged }: Props) {
     <>
       <PanelTitle title={unit.name}
         sub={unit.sensor_humidity !== null ? `目前 ${Math.round(unit.sensor_humidity)}%` : undefined} />
-      <div className="flex w-full flex-1 items-center justify-center">
+      <div className="flex w-full flex-1 items-center justify-center sm:py-5">
         <Ring min={40} max={70} step={5} value={shown} color={C.teal} current={unit.sensor_humidity ?? undefined}
           off={status.power !== true && !auto} label={`${unit.name}目標濕度`} center={`${shown}%`} sub={dew ? basisText(rule) : "目標濕度"}
           onChange={(value) => { if (adjustable) setDraft(value); }} onCommit={commit} />

@@ -67,7 +67,7 @@ export function LightPanel({ area, lighting }: Props) {
     <>
       <PanelTitle title={lightName(area)} sub={sub} />
       {/* 高度不夠時先縮滑桿，縮到底才輪到場景區捲動。 */}
-      <div className="mt-5 flex min-h-[190px] w-full flex-1 justify-center gap-10">
+      <div className="mt-5 flex min-h-[190px] w-full flex-1 justify-center gap-10 sm:shrink-[99] sm:basis-[340px]">
         <VSlider value={brightness ?? level} disabled={disabled} off={!on && brightness === null} label={`${lightName(area)}亮度`}
           text={`${brightness ?? level}%`} icon={Sun} onChange={setBrightness} onCommit={commitBrightness} />
         {white && (

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import { Droplets, RefreshCw, Thermometer, UserRound, Wind, type LucideIcon } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { useAutoRefresh } from "@/hooks/use-auto-refresh";
 import { useCachedFetch } from "@/hooks/use-cached-fetch";
 import { useLighting } from "@/hooks/use-lighting";
@@ -9,9 +9,10 @@ import { useTheater } from "@/hooks/use-theater";
 import { useUser } from "@/hooks/use-user";
 import { PageFrame } from "@/components/layout/page-frame";
 import { PanelHost, PanelTitle, type OpenPanel } from "@/components/ui/panel";
-import { C, Tile, type Hue, type Rect, type TileInfo } from "@/components/ui/tile";
+import { Tile, type Rect, type TileInfo } from "@/components/ui/tile";
 import { AcPanel, acTile } from "@/components/devices/ac-panel";
-import { AutomationCard } from "@/components/devices/automation-card";
+import { AreaPanel, READINGS, ReadingFace, readingNow, type Reading } from "@/components/devices/area-panel";
+import { AutomationPanel, AutomationRules } from "@/components/devices/automation-panel";
 import { Cameras } from "@/components/devices/cameras";
 import { ComputerCard } from "@/components/devices/computer-card";
 import { TINT } from "@/components/devices/control";
@@ -19,18 +20,15 @@ import { DehumidifierPanel, DehumidifierSettings, dehumidifierTile } from "@/com
 import { automationTile, computerTile, frameTile, theaterTile } from "@/components/devices/info-tiles";
 import { FramePanel } from "@/components/devices/frame-panel";
 import { IrPanel, irTile } from "@/components/devices/ir-panel";
-import { SensorChart } from "@/components/devices/lazy-charts";
-import { OccupancyBand } from "@/components/devices/occupancy-band";
 import { LightPanel, LightSettings, lightTile } from "@/components/devices/light-panel";
 import { RoomOrderEditor } from "@/components/devices/room-order-editor";
 import { ScheduleSection } from "@/components/devices/schedule-section";
 import { TheaterSection } from "@/components/devices/theater-section";
 import { HB, type AreaNow, type DevicesPage as PageData, type History } from "@/lib/api";
 import { validSocTemperature, type ComputerPC } from "@/lib/computer";
-import { NO_ROOM, acSegments, areaHistory, automationsOf, computerOf, dehumidifierSegmentsAt, devicesOf, occupancySpans, roomGroups, type UiDevice } from "@/lib/devices";
+import { NO_ROOM, automationsOf, computerOf, devicesOf, roomGroups, type UiDevice } from "@/lib/devices";
 import { haIsFresh } from "@/lib/home-assistant";
 import { schedulesFor } from "@/lib/schedule";
-import { computeSensorDomains } from "@/lib/sensor";
 
 /** One thing on the page: its tile, and what opens when it is tapped (nothing for plain readings). */
 interface Item { id: string; info: TileInfo; body?: ReactNode; settings?: OpenPanel["settings"] }
@@ -85,11 +83,9 @@ export default function DevicesPage() {
   const theaterAlone = data?.theater !== false && (summary ? !computers.some((c) => c.hostname === summary.agent_id) : theater.offline);
   const automations = automationsOf(data);
   const automationItems: Item[] = [
-    ...(data?.automations === null ? [] : [{ id: "automations", info: automationTile(automations, !!page.error), body: (
-      <InfoPanel title="家庭自動化">
-        <AutomationCard data={automations} failed={!!page.error} refreshing={page.loading} onRefresh={page.refetch} />
-      </InfoPanel>
-    ) }]),
+    ...(data?.automations === null ? [] : [{ id: "automations", info: automationTile(automations, !!page.error),
+      body: <AutomationPanel data={automations} failed={!!page.error} />,
+      settings: automations?.rules?.length ? () => <AutomationRules data={automations} /> : undefined }]),
     ...(theaterAlone ? [{ id: "theater", info: theaterTile(summary, theater.offline || theater.stale), body: (
       <InfoPanel title="劇院連動">
         {summary ? (
@@ -124,8 +120,8 @@ export default function DevicesPage() {
   const areaPanel = (id: string, from: Rect, room: string, reading: Reading): OpenPanel => {
     const { name, icon, hue } = READINGS[reading];
     const title = `${room} ${name}`;
-    return { id, from, tint: TINT, face: { icon, hue, on: true, title }, cover: <ReadingFace reading={reading} area={areaOf(room)} fresh={fresh} />,
-      body: <InfoPanel title={title}><AreaChart room={room} reading={reading} page={data} history={history} historyAt={historyAt} /></InfoPanel> };
+    return { id, from, tint: TINT, width: 640, face: { icon, hue, on: true, title }, cover: <ReadingFace reading={reading} area={areaOf(room)} fresh={fresh} />,
+      body: <AreaPanel title={title} room={room} reading={reading} now={readingNow(areaOf(room), reading, fresh)} page={data} history={history} historyAt={historyAt} /> };
   };
 
   const items = [...wholeHome, ...rooms.flatMap((r) => r.items), ...automationItems, ...computerItems];
@@ -200,35 +196,6 @@ function Section({ title, aside, children }: { title: string; aside?: ReactNode;
 
 const Tiles = ({ children }: { children: ReactNode }) => <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">{children}</div>;
 
-type Reading = "temperature" | "humidity" | "co2" | "occupied";
-const READINGS: Record<Reading, { name: string; icon: LucideIcon; hue: Hue }> = {
-  temperature: { name: "溫度", icon: Thermometer, hue: "orange" },
-  humidity: { name: "濕度", icon: Droplets, hue: "teal" },
-  co2: { name: "CO₂", icon: Wind, hue: "gray" },
-  occupied: { name: "有沒有人", icon: UserRound, hue: "green" },
-};
-
-/** 區域一項狀態現在的值；沒有感測器或讀不到就是 null。 */
-function readingNow(area: AreaNow | undefined, reading: Reading, fresh: boolean): number | boolean | null {
-  if (!area) return null;
-  return reading === "occupied" ? (fresh ? area.occupied ?? null : null) : area[reading];
-}
-
-function ReadingFace({ area, reading, fresh }: { area?: AreaNow; reading: Reading; fresh: boolean }) {
-  const now = readingNow(area, reading, fresh);
-  if (now === null) return null;
-  const { icon: Icon, hue } = READINGS[reading];
-  return (
-    <span className="num flex items-center gap-1 whitespace-nowrap px-1.5 text-[14px] font-medium text-soft">
-      <Icon className="h-4 w-4" style={{ color: C[now === false ? "gray" : hue] }} strokeWidth={2.2} />
-      {typeof now === "boolean" ? (now ? "有人" : "沒人")
-        : reading === "temperature" ? `${now.toFixed(1)}°`
-        : reading === "humidity" ? `${Math.round(now)}%`
-        : <>{Math.round(now)}<span className="text-[11px] text-mute">ppm</span></>}
-    </span>
-  );
-}
-
 /** 房間標題右邊的區域狀態，每一項各自點開它的 24 小時；沒有感測器的項目不出現。 */
 function AreaStatus({ area, fresh, hidden, onOpen }: { area?: AreaNow; fresh: boolean; hidden: string | null; onOpen: (id: string, from: Rect, reading: Reading) => void }) {
   if (!area) return null;
@@ -246,21 +213,6 @@ function AreaStatus({ area, fresh, hidden, onOpen }: { area?: AreaNow; fresh: bo
       })}
     </div>
   );
-}
-
-/** 一個區域一項狀態的 24 小時。各區域共用 Y 範圍，換著看時高低才比得出來。 */
-function AreaChart({ room, reading, page, history, historyAt }: { room: string; reading: Reading; page: PageData | null; history: History | null; historyAt: number | null }) {
-  const nothing = <p className="text-[14px] text-mute">還沒有 24 小時的資料</p>;
-  if (reading === "occupied") {
-    const spans = historyAt === null ? [] : occupancySpans(history, room, historyAt);
-    return spans.length > 0 ? <OccupancyBand spans={spans} /> : nothing;
-  }
-  const points = areaHistory(history, room);
-  const { tempDomain, humDomain, co2Domain } = computeSensorDomains((page?.areas ?? []).map((a) => areaHistory(history, a.name)));
-  const domain = { temperature: tempDomain, humidity: humDomain, co2: co2Domain }[reading];
-  if (points.length === 0 || !domain) return nothing;
-  return <SensorChart metric={reading} history={points} domain={domain}
-    acSegments={acSegments(history, page, room)} dehumSegments={dehumidifierSegmentsAt(history, page, room)} />;
 }
 
 /** 只看的內容：深色面板裡一張可捲的淺色卡。 */
